@@ -4,3 +4,24 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+anyhow = "1"
+clap = { version = "4.6", features = ["derive", "env"] }
+gethostname = "1.1"
+hex = "0.4"
+prost = "0.14"
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider", "http2"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sysinfo = "0.40"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "signal", "fs"] }
+tonic = { version = "0.14", default-features = false, features = ["transport", "codegen", "tls-ring"] }
+tonic-prost = "0.14"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[build-dependencies]
+protoc-bin-vendored = "3.3"
+tonic-prost-build = "0.14"
