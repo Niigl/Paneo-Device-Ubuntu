@@ -1,34 +1,63 @@
-//! mTLS gRPC connection to the worker after approval: Hello + periodic status.
+//! mTLS gRPC connection to the worker after approval: Hello, periodic status and
+//! automatic certificate renewal.
 
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, Result, bail};
 use tonic::transport::{Certificate, Channel, ClientTlsConfig, Endpoint, Identity as TlsIdentity};
 
+use crate::certinfo::{Validity, fmt_time};
 use crate::config::Config;
 use crate::proto::device_service_client::DeviceServiceClient;
-use crate::proto::{ConnectedDisplay, HelloRequest, StatusReport};
+use crate::proto::{ConnectedDisplay, HelloRequest, RenewCertificateRequest, StatusReport};
 use crate::status::StatusCollector;
-use crate::store::Credentials;
+use crate::store::{Credentials, Store};
+
+/// After a failed renewal attempt, wait this long before trying again.
+const RENEW_RETRY: Duration = Duration::from_secs(60 * 60);
+
+/// Why the connection loop ended (it never ends on network errors, those are retried).
+pub enum ConnectionEnd {
+    /// The certificate expired before it could be renewed: the device must register again.
+    CertificateExpired,
+}
+
+enum SessionEnd {
+    /// A new certificate was stored; reconnect with it right away.
+    Renewed(Credentials),
+}
 
 pub struct DeviceConnection<'a> {
     cfg: &'a Config,
-    creds: &'a Credentials,
+    store: &'a Store,
     key_pem: &'a str,
+    csr_pem: &'a str,
+    creds: Credentials,
+    last_renew_attempt: Option<Instant>,
 }
 
 impl<'a> DeviceConnection<'a> {
-    pub fn new(cfg: &'a Config, creds: &'a Credentials, key_pem: &'a str) -> Self {
-        Self { cfg, creds, key_pem }
+    pub fn new(cfg: &'a Config, store: &'a Store, key_pem: &'a str, csr_pem: &'a str, creds: Credentials) -> Self {
+        Self { cfg, store, key_pem, csr_pem, creds, last_renew_attempt: None }
     }
 
-    /// Keeps the connection alive forever, reconnecting with backoff on errors.
-    pub async fn run(&self) -> Result<()> {
+    /// Keeps the connection alive, reconnecting with backoff on errors. Only returns when the
+    /// certificate expired.
+    pub async fn run(&mut self) -> Result<ConnectionEnd> {
         let mut collector = StatusCollector::new();
         let mut backoff = Duration::from_secs(2);
         loop {
-            match self.session(&mut collector, &mut backoff).await {
-                Ok(()) => unreachable!("session only returns on error"),
+            let validity = Validity::of_pem(&self.creds.cert_pem)?;
+            if validity.expired_at(SystemTime::now()) {
+                return Ok(ConnectionEnd::CertificateExpired);
+            }
+
+            match self.session(&mut collector, &mut backoff, validity).await {
+                Ok(SessionEnd::Renewed(creds)) => {
+                    self.creds = creds;
+                    backoff = Duration::from_secs(2);
+                    tracing::info!("reconnecting with the renewed certificate");
+                }
                 Err(e) => {
                     tracing::warn!("gRPC connection lost: {e:#}; reconnecting in {}s", backoff.as_secs());
                     tokio::time::sleep(backoff).await;
@@ -55,7 +84,12 @@ impl<'a> DeviceConnection<'a> {
             .keep_alive_while_idle(true))
     }
 
-    async fn session(&self, collector: &mut StatusCollector, backoff: &mut Duration) -> Result<()> {
+    async fn session(
+        &mut self,
+        collector: &mut StatusCollector,
+        backoff: &mut Duration,
+        validity: Validity,
+    ) -> Result<SessionEnd> {
         tracing::info!(endpoint = %self.cfg.grpc_endpoint, "connecting to worker via mTLS");
         let channel = self.endpoint()?.connect().await.context("connect failed")?;
         let mut client = DeviceServiceClient::new(channel);
@@ -82,14 +116,33 @@ impl<'a> DeviceConnection<'a> {
             0 => self.cfg.status_interval(),
             s => Duration::from_secs(s.into()),
         };
-        tracing::info!(device_id = %self.creds.device_id, "connected, reporting status every {}s", interval.as_secs());
+        tracing::info!(
+            device_id = %self.creds.device_id,
+            cert_valid_until = %fmt_time(validity.not_after),
+            renewal_from = %fmt_time(validity.renewal_due_at()),
+            "connected, reporting status every {}s",
+            interval.as_secs()
+        );
         *backoff = Duration::from_secs(2);
 
         let mut ticker = tokio::time::interval(interval);
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-        ticker.tick().await; // first tick fires immediately; hello already carried a status
         loop {
+            // First tick fires immediately: check the certificate right after connecting.
             ticker.tick().await;
+
+            let forced = self.cfg.force_renew && self.last_renew_attempt.is_none();
+            if (forced || validity.renewal_due(SystemTime::now())) && self.renew_attempt_allowed() {
+                match self.renew(&mut client).await {
+                    Ok(creds) => return Ok(SessionEnd::Renewed(creds)),
+                    Err(e) => tracing::warn!(
+                        "certificate renewal failed: {e:#}; retrying in {} min (valid until {})",
+                        RENEW_RETRY.as_secs() / 60,
+                        fmt_time(validity.not_after)
+                    ),
+                }
+            }
+
             let status = collector.collect();
             log_display_changes(&mut last_displays, &status.displays);
             let ack = client
@@ -106,6 +159,41 @@ impl<'a> DeviceConnection<'a> {
                 tracing::warn!("worker did not accept status: {}", ack.message);
             }
         }
+    }
+
+    fn renew_attempt_allowed(&self) -> bool {
+        self.last_renew_attempt.is_none_or(|t| t.elapsed() >= RENEW_RETRY)
+    }
+
+    /// Asks the worker (and through it the master) for a new certificate for the same key and
+    /// device ID, and stores it. The old certificate stays accepted until the new one is used.
+    async fn renew(&mut self, client: &mut DeviceServiceClient<Channel>) -> Result<Credentials> {
+        self.last_renew_attempt = Some(Instant::now());
+        tracing::info!(device_id = %self.creds.device_id, "certificate renewal due, requesting a new certificate");
+
+        let reply = client
+            .renew_certificate(RenewCertificateRequest {
+                device_id: self.creds.device_id.clone(),
+                csr_pem: self.csr_pem.to_string(),
+            })
+            .await
+            .context("renew request failed")?
+            .into_inner();
+
+        let validity = Validity::of_pem(&reply.certificate_pem).context("worker returned an invalid certificate")?;
+        let creds = Credentials {
+            device_id: self.creds.device_id.clone(),
+            cert_pem: reply.certificate_pem,
+            ca_pem: if reply.ca_certificate_pem.is_empty() { self.creds.ca_pem.clone() } else { reply.ca_certificate_pem },
+        };
+        self.store.write_credentials(&creds)?;
+
+        tracing::info!(
+            device_id = %creds.device_id,
+            valid_until = %fmt_time(validity.not_after),
+            "certificate renewed"
+        );
+        Ok(creds)
     }
 }
 

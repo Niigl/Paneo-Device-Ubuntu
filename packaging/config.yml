@@ -1,0 +1,45 @@
+# Paneo device agent configuration
+#
+# After editing:  sudo systemctl restart paneo-device
+# Logs:           journalctl -u paneo-device -f
+#
+# Every value can also be overridden with an environment variable (PANEO_*)
+# or a command line parameter, see: paneo-device --help
+
+worker:
+  # HTTP API of the worker (registration + approval polling).   [required]
+  # Example: https://worker.example.com:7098
+  url: ""
+
+  # gRPC port of the worker, used after approval (mTLS).          [required]
+  # Example: https://worker.example.com:7052
+  grpc_endpoint: ""
+
+  # Host name to verify the worker's gRPC certificate against, if it differs
+  # from the host in grpc_endpoint (must be listed in the worker's Device:HostNames).
+  # grpc_domain: worker.example.com
+
+  # Extra CA (PEM) to trust for the worker HTTP API, if its certificate is not
+  # issued by a public CA. Must be readable by the service (e.g. 0644).
+  # ca_file: /etc/paneo/worker-ca.pem
+
+  # Resolve a host name of "url" to a fixed IP (like curl --resolve), HOST=IP.
+  # resolve: worker.example.com=192.168.1.10
+
+device:
+  # Name shown in the management frontend. Default: the host name.
+  # name: display-foyer
+
+  # Where key, certificates and device ID are stored. The systemd service can
+  # only write to /var/lib/paneo-device, keep the default when running as service.
+  # state_dir: /var/lib/paneo-device
+
+intervals:
+  # Seconds between approval polls while waiting for the admin.
+  poll_seconds: 5
+  # Seconds between status reports (system values + connected displays).
+  # The worker can override this (Device:StatusIntervalSeconds).
+  status_seconds: 30
+
+# Log filter: error, warn, info, debug, trace (RUST_LOG wins if set).
+log_level: info

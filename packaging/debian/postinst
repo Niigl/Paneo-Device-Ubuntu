@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+
+#DEBHELPER#
+
+if [ "$1" = "configure" ] && [ -z "$2" ]; then
+    # Fresh install (not an upgrade)
+    echo ""
+    echo "paneo-device installed. Next steps:"
+    echo "  1. sudo nano /etc/paneo/config.yml      (set worker.url and worker.grpc_endpoint)"
+    echo "  2. sudo systemctl restart paneo-device"
+    echo "  3. journalctl -u paneo-device | grep fingerprint   -> approve the device in the frontend"
+    echo ""
+fi
+exit 0

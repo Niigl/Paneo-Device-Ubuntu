@@ -108,6 +108,14 @@ impl Store {
         self.write("device.json", &serde_json::to_string_pretty(&info)?, false)
     }
 
+    /// Removes device ID + certificates (e.g. after the certificate expired), so the device
+    /// registers again. Key and CSR are kept.
+    pub fn clear_credentials(&self) -> Result<()> {
+        self.remove("device.crt")?;
+        self.remove("ca.crt")?;
+        self.remove("device.json")
+    }
+
     // --- helpers ---------------------------------------------------------
 
     fn read(&self, name: &str) -> Result<Option<String>> {
