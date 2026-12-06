@@ -7,7 +7,7 @@ use tonic::transport::{Certificate, Channel, ClientTlsConfig, Endpoint, Identity
 
 use crate::config::Config;
 use crate::proto::device_service_client::DeviceServiceClient;
-use crate::proto::{HelloRequest, StatusReport};
+use crate::proto::{ConnectedDisplay, HelloRequest, StatusReport};
 use crate::status::StatusCollector;
 use crate::store::Credentials;
 
@@ -60,12 +60,15 @@ impl<'a> DeviceConnection<'a> {
         let channel = self.endpoint()?.connect().await.context("connect failed")?;
         let mut client = DeviceServiceClient::new(channel);
 
+        let status = collector.collect();
+        let mut last_displays = None;
+        log_display_changes(&mut last_displays, &status.displays);
         let hello = client
             .hello(HelloRequest {
                 device_id: self.creds.device_id.clone(),
                 device_name: self.cfg.device_name(),
                 agent_version: env!("CARGO_PKG_VERSION").to_string(),
-                status: Some(collector.collect()),
+                status: Some(status),
             })
             .await
             .context("hello failed")?
@@ -87,10 +90,12 @@ impl<'a> DeviceConnection<'a> {
         ticker.tick().await; // first tick fires immediately; hello already carried a status
         loop {
             ticker.tick().await;
+            let status = collector.collect();
+            log_display_changes(&mut last_displays, &status.displays);
             let ack = client
                 .report_status(StatusReport {
                     device_id: self.creds.device_id.clone(),
-                    status: Some(collector.collect()),
+                    status: Some(status),
                 })
                 .await
                 .context("status report failed")?
@@ -102,4 +107,23 @@ impl<'a> DeviceConnection<'a> {
             }
         }
     }
+}
+
+/// Logs connected displays at startup and whenever a monitor is plugged in / removed.
+fn log_display_changes(last: &mut Option<Vec<ConnectedDisplay>>, current: &[ConnectedDisplay]) {
+    if last.as_deref() == Some(current) {
+        return;
+    }
+    if current.is_empty() {
+        tracing::info!("no display connected");
+    }
+    for d in current {
+        tracing::info!(
+            connector = %d.connector,
+            "display: {} {}x{} px, {}x{} mm ({}\")",
+            if d.name.is_empty() { "unknown" } else { &d.name },
+            d.width_px, d.height_px, d.width_mm, d.height_mm, d.diagonal_inches
+        );
+    }
+    *last = Some(current.to_vec());
 }

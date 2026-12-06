@@ -71,6 +71,7 @@ impl StatusCollector {
             memory_total_bytes: mem_total,
             memory_used_bytes: mem_used,
             collected_at_unix_ms: now_ms,
+            displays: crate::displays::detect(),
         }
     }
 }

@@ -78,6 +78,12 @@ impl<'a> Registrar<'a> {
             .timeout(Duration::from_secs(15))
             .user_agent(concat!("paneo-device/", env!("CARGO_PKG_VERSION")));
 
+        if let Some((host, ip)) = &cfg.worker_resolve {
+            // Port 0: reqwest uses the port from the URL.
+            builder = builder.resolve(host, std::net::SocketAddr::new(*ip, 0));
+            tracing::info!(%host, %ip, "resolving worker host to fixed IP");
+        }
+
         if let Some(path) = &cfg.worker_ca_file {
             let pem = std::fs::read(path)
                 .with_context(|| format!("cannot read worker CA file {}", path.display()))?;

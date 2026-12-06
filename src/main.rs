@@ -1,5 +1,6 @@
 mod config;
 mod connection;
+mod displays;
 mod identity;
 mod registration;
 mod status;

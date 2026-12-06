@@ -28,6 +28,12 @@ pub struct Config {
     #[arg(long, env = "PANEO_WORKER_CA_FILE")]
     pub worker_ca_file: Option<PathBuf>,
 
+    /// Resolves a host name of --worker-url to a fixed IP (like curl --resolve),
+    /// e.g. "localhost=172.20.224.1". TLS still verifies the certificate against the
+    /// host name, so a worker certificate for "localhost" can be reached via another IP.
+    #[arg(long, env = "PANEO_WORKER_RESOLVE", value_parser = parse_resolve)]
+    pub worker_resolve: Option<(String, std::net::IpAddr)>,
+
     /// Directory where key, CSR, registration state and certificates are kept.
     #[arg(long, env = "PANEO_STATE_DIR", default_value = default_state_dir())]
     pub state_dir: PathBuf,
@@ -71,4 +77,12 @@ fn default_state_dir() -> &'static str {
     } else {
         "/var/lib/paneo-device"
     }
+}
+
+fn parse_resolve(value: &str) -> Result<(String, std::net::IpAddr), String> {
+    let (host, ip) = value
+        .split_once('=')
+        .ok_or_else(|| "expected HOST=IP".to_string())?;
+    let ip = ip.trim().parse().map_err(|e| format!("invalid IP '{ip}': {e}"))?;
+    Ok((host.trim().to_string(), ip))
 }
