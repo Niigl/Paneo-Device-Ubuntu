@@ -1,0 +1,34 @@
+# Paneo device agent – test configuration for Windows (development only).
+#
+# Copied next to paneo-device.exe on build and read automatically there.
+# On Ubuntu the agent reads /etc/paneo/config.yml instead (see packaging/config.yml).
+
+worker:
+  # HTTP API of the worker (registration + approval polling).
+  # Worker on this PC: localhost; worker elsewhere: its IP or host name, e.g. https://192.168.1.20:7098
+  url: https://localhost:7098
+
+  # gRPC port of the worker, used after approval (mTLS).
+  grpc_endpoint: https://localhost:7052
+
+  # Host name to verify the worker's gRPC certificate against, if it differs from the
+  # host in grpc_endpoint (e.g. grpc_endpoint uses an IP, the certificate is for "localhost").
+  # grpc_domain: localhost
+
+  # Extra CA (PEM) for the worker HTTP API. Not needed for the ASP.NET dev certificate
+  # on Windows once it is trusted (dotnet dev-certs https --trust).
+  # ca_file: C:\paneo\worker-dev-ca.pem
+
+  # Resolve the host name of "url" to a fixed IP, HOST=IP (keeps TLS host name checks).
+  # resolve: localhost=192.168.1.20
+
+device:
+  name: windows-test
+  # Default on Windows: %LOCALAPPDATA%\paneo-device
+  # state_dir: C:\paneo\state
+
+intervals:
+  poll_seconds: 5
+  status_seconds: 15
+
+log_level: info

@@ -53,14 +53,30 @@ message ConnectedDisplay {
   string name = 2;
   // 3-letter PNP manufacturer ID from the EDID, e.g. "DEL".
   string manufacturer = 3;
-  // Preferred (native) resolution in pixels.
+  // Preferred (native) resolution in pixels, as shown on screen: for a display rotated by
+  // 90 or 270 degrees (portrait) width and height are swapped, e.g. 1440x2560.
   uint32 width_px = 4;
   uint32 height_px = 5;
-  // Physical size of the visible area in millimetres (0 = unknown, e.g. projectors).
+  // Physical size of the visible area in millimetres (0 = unknown, e.g. projectors),
+  // swapped like width_px/height_px for a rotated display.
   uint32 width_mm = 6;
   uint32 height_mm = 7;
   // Screen diagonal in inches, computed from the physical size (0 = unknown).
   float diagonal_inches = 8;
+  // Rotation configured in the operating system in degrees: 0, 90, 180 or 270
+  // (Windows: 90 = "Portrait", 270 = "Portrait (flipped)"). 0 if unknown.
+  uint32 rotation_degrees = 9;
+  // Orientation as shown on screen. UNKNOWN if the rotation cannot be detected
+  // (currently on Linux, where it is set by the display server).
+  DisplayOrientation orientation = 10;
+}
+
+enum DisplayOrientation {
+  DISPLAY_ORIENTATION_UNKNOWN = 0;
+  DISPLAY_ORIENTATION_LANDSCAPE = 1;
+  DISPLAY_ORIENTATION_PORTRAIT = 2;
+  DISPLAY_ORIENTATION_LANDSCAPE_FLIPPED = 3;
+  DISPLAY_ORIENTATION_PORTRAIT_FLIPPED = 4;
 }
 
 message HelloRequest {

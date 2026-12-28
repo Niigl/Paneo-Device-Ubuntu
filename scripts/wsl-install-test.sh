@@ -2,8 +2,9 @@
 # Dev helper: installs the built .deb inside WSL and points the service at the worker
 # running on the Windows host (same setup as run-wsl-dev.sh, but as systemd service).
 #
-#   wsl -d Ubuntu -- bash -l "/mnt/c/Coding Projects/paneo-device-ubuntu/scripts/wsl-install-test.sh"
+#   wsl -d Ubuntu -- bash -l /mnt/c/Coding/paneo-device/scripts/wsl-install-test.sh
 #
+# Build the package first: packaging/build-deb.sh
 # Needs sudo. Prerequisite: ASP.NET dev cert exported to $HOME/paneo/worker-dev-ca.pem
 # (see run-wsl-dev.sh).
 set -e

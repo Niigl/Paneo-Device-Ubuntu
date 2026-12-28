@@ -41,5 +41,5 @@ intervals:
   # The worker can override this (Device:StatusIntervalSeconds).
   status_seconds: 30
 
-# Log filter: error, warn, info, debug, trace (RUST_LOG wins if set).
+# Log level: error, warn, info, debug, trace.
 log_level: info

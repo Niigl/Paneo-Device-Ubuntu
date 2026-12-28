@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Paneo.Device</RootNamespace>
+    <AssemblyName>paneo-device</AssemblyName>
+    <Version>0.1.0</Version>
+    <Description>Paneo device agent: registers the device at a Paneo worker and reports its status</Description>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- The code stays Native-AOT safe on every build (trim/AOT analyzers). -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- Native AOT only for Linux publishes (dotnet publish -r linux-x64), Windows builds are
+         normal .NET apps without C++ toolchain. Override with -p:PublishAot=true/false.
+         Publish profiles (Properties/PublishProfiles) set it explicitly. -->
+    <PublishAot Condition="'$(PublishAot)' == '' and $(RuntimeIdentifier.StartsWith('linux'))">true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Google.Protobuf" Version="3.37.1" />
+    <PackageReference Include="Grpc.Net.Client" Version="2.85.0" />
+    <PackageReference Include="Grpc.Tools" Version="2.86.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.16" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Protobuf Include="Protos\device.proto" GrpcServices="Client" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Configuration next to the exe on Windows (read from there). Linux uses /etc/paneo/config.yml,
+         so Linux publishes leave it out. -->
+    <None Update="config.yml" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="config.yml" CopyToPublishDirectory="Never" Condition="$(RuntimeIdentifier.StartsWith('linux'))" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Paneo-Device.Tests" />
+  </ItemGroup>
+
+</Project>

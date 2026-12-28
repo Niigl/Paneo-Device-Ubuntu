@@ -6,18 +6,19 @@
 # kept and only resolved to the host IP (--worker-resolve / --grpc-domain).
 #
 # Prerequisites:
+#   - .NET 10 SDK inside WSL (sudo apt install dotnet-sdk-10.0)
 #   - worker listens on all interfaces (launch profile https://0.0.0.0:7098)
 #   - ASP.NET dev cert exported to $HOME/paneo/worker-dev-ca.pem:
 #       dotnet dev-certs https --export-path <file> --format Pem   (on Windows)
 set -e
 cd "$(dirname "$0")/.."
-export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$HOME/.cache/paneo-target}
-cargo build -q
+OUT=${PANEO_BUILD_DIR:-$HOME/.cache/paneo-device-build}
+dotnet build Paneo-Device/Paneo-Device.csproj -nologo -v q -o "$OUT"
 
 HOST=$(ip route show default | awk '{print $3}')
 echo ">> Windows host from WSL: $HOST"
 
-exec "$CARGO_TARGET_DIR/debug/paneo-device-ubuntu" \
+exec "$OUT/paneo-device" \
   --worker-url https://localhost:7098 \
   --worker-resolve "localhost=$HOST" \
   --worker-ca-file "$HOME/paneo/worker-dev-ca.pem" \

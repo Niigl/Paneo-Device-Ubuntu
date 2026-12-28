@@ -18,7 +18,8 @@ StateDirectory=paneo-device
 StateDirectoryMode=0700
 Environment=PANEO_STATE_DIR=/var/lib/paneo-device
 
-# Hardening (reading /sys/class/drm for the displays still works)
+# Hardening (reading /sys/class/drm for the displays still works).
+# MemoryDenyWriteExecute is fine: the agent is a Native AOT binary (no JIT).
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

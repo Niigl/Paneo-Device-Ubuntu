@@ -1,5 +1,9 @@
-/target
+bin/
+obj/
+.vs/
+*.user
+.idea/
 
-/paneo-state
-
+/build
 /dist
+/paneo-state
