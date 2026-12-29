@@ -23,6 +23,12 @@ catch (ConfigException e)
     return DeviceAgent.ExitConfig;
 }
 
+if (!cfg.IsComplete && !OperatingSystem.IsLinux())
+{
+    Console.Error.WriteLine("paneo-device: configuration error: worker.url and worker.grpc_endpoint missing (bluetooth setup needs Linux)");
+    return DeviceAgent.ExitConfig;
+}
+
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
     // Under systemd the working directory is "/".
@@ -31,11 +37,16 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 builder.WebHost.UseUrls(cfg.HttpListen.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 ConfigureLogging(builder.Logging, level);
 
-builder.Services.AddSingleton(cfg);
+builder.Services.AddSingleton(new ConfigHolder(args, cfg));
 // Shared by the agent (downloads) and the player page.
 builder.Services.AddSingleton(new ContentStore(cfg.StateDir));
 builder.Services.AddSingleton<AgentStatus>();
 builder.Services.AddHostedService<AgentWorker>();
+builder.Services.AddHostedService<BluetoothWorker>();
+var reset = new ResetRequest();
+builder.Services.AddSingleton(reset);
+builder.Services.AddHostedService<GpioResetWorker>();
+builder.Services.AddHostedService<KioskWorker>();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
@@ -47,7 +58,8 @@ if (app.Environment.IsDevelopment())
 app.MapControllers();
 app.MapPaneoWeb();
 
-if (cfg.OpenPlayer)
+// The Linux service (root) has no screen of its own, see KioskWorker.
+if (cfg.OpenPlayer && !(OperatingSystem.IsLinux() && Environment.IsPrivilegedProcess))
 {
     // Once the web server listens. The window closes with the agent.
     System.Diagnostics.Process? browser = null;
@@ -60,6 +72,12 @@ if (cfg.OpenPlayer)
 }
 
 await app.RunAsync();
+if (reset.Requested)
+{
+    await FactoryReset.RunAsync(cfg, Console.WriteLine);
+    // A failure exit code, so systemd starts the agent again as a new device.
+    return 75;
+}
 // AgentWorker sets a non-zero exit code when the agent stops with an error.
 return Environment.ExitCode;
 

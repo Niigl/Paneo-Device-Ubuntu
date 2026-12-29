@@ -11,6 +11,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" Version="10.0.16" />
+    <PackageReference Include="QRCoder" Version="1.8.1" />
     <ProjectReference Include="..\Paneo-Device.Core\Paneo-Device.Core.csproj" />
   </ItemGroup>
 
@@ -22,8 +23,7 @@
 
   <!-- npm build of the frontend, only when its sources changed. Skip with -p:SkipUiBuild=true
        (then an existing paneo-device.ui/dist is embedded). -->
-  <Target Name="BuildUi" BeforeTargets="BeforeBuild" Condition="'$(SkipUiBuild)' != 'true'"
-          Inputs="@(UiSource)" Outputs="$(UiDir)dist\index.html">
+  <Target Name="BuildUi" BeforeTargets="BeforeBuild" Condition="'$(SkipUiBuild)' != 'true'" Inputs="@(UiSource)" Outputs="$(UiDir)dist\index.html">
     <Exec Command="npm ci" WorkingDirectory="$(UiDir)" Condition="!Exists('$(UiDir)node_modules')" />
     <Exec Command="npm run build" WorkingDirectory="$(UiDir)" />
   </Target>

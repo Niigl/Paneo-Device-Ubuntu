@@ -10,7 +10,12 @@ public sealed record PlayerState(int ScheduleId, string Name, long StartUnixMs, 
 {
     /// <summary>Only while the device waits for its approval.</summary>
     public PendingApproval? Registration { get; init; }
+    /// <summary>Only while the Bluetooth setup is open, and only on the device itself.</summary>
+    public SetupScreen? Setup { get; init; }
 }
+
+/// <param name="Qr">QR code for the app as a data URL.</param>
+public sealed record SetupScreen(string Name, string Code, string Qr);
 
 public sealed record PlayerZone(float X, float Y, float Width, float Height, bool Slideshow, IReadOnlyList<PlayerItem> Items);
 

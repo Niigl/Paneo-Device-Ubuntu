@@ -11,6 +11,7 @@ Summary:        Paneo device agent
 License:        Proprietary
 AutoReqProv:    no
 Requires:       glibc, openssl-libs, systemd
+Recommends:     bluez, NetworkManager
 
 %description
 Registers this device at a Paneo worker (CSR + fingerprint), waits for the approval in the

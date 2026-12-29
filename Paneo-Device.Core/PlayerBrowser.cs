@@ -34,16 +34,23 @@ public static class PlayerBrowser
     }
 
     internal static IReadOnlyList<string> Arguments(Config cfg) =>
+        KioskArguments(Path.GetFullPath(Path.Combine(cfg.StateDir, "browser")), PlayerUrl(cfg.HttpListen));
+
+    internal static IReadOnlyList<string> KioskArguments(string profile, string url) =>
     [
         // Own profile: a browser the user already has open would ignore the options.
-        "--user-data-dir=" + Path.GetFullPath(Path.Combine(cfg.StateDir, "browser")),
+        "--user-data-dir=" + profile,
         "--autoplay-policy=no-user-gesture-required",
         "--no-first-run",
         "--no-default-browser-check",
         "--noerrdialogs",
+        // No question for the keyring after an automatic login, no "restore pages" after a power cut.
+        "--password-store=basic",
+        "--disable-session-crashed-bubble",
+        "--ozone-platform-hint=auto",
         "--edge-kiosk-type=fullscreen",
         "--kiosk",
-        PlayerUrl(cfg.HttpListen),
+        url,
     ];
 
     /// <summary>The first listen address, reachable from this machine.</summary>
@@ -55,7 +62,7 @@ public static class PlayerBrowser
         return first.TrimEnd('/') + "/player";
     }
 
-    static IEnumerable<string> Candidates()
+    internal static IEnumerable<string> Candidates()
     {
         if (!OperatingSystem.IsWindows())
             return ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/snap/bin/chromium", "/usr/bin/google-chrome", "/usr/bin/microsoft-edge"];

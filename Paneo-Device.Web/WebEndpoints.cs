@@ -1,8 +1,11 @@
+using System.Net;
+using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.FileProviders;
 using Paneo.Device.Core;
+using QRCoder;
 
 namespace Paneo.Device.Web;
 
@@ -11,7 +14,7 @@ public sealed record AgentInfo(string Version, string DeviceName, string WorkerU
 
 public static class WebEndpoints
 {
-    /// <summary>Serves the embedded frontend and the local API. Needs <see cref="Config"/>, <see cref="ContentStore"/> and <see cref="AgentStatus"/> as services.</summary>
+    /// <summary>Serves the embedded frontend and the local API. Needs <see cref="ConfigHolder"/>, <see cref="ContentStore"/> and <see cref="AgentStatus"/> as services.</summary>
     public static WebApplication MapPaneoWeb(this WebApplication app)
     {
         var files = new ManifestEmbeddedFileProvider(typeof(WebEndpoints).Assembly, "wwwroot");
@@ -30,7 +33,11 @@ public static class WebEndpoints
 
         var api = app.MapGroup("/api");
         MapPlayer(api);
-        api.MapGet("/info", (Config c) => new AgentInfo(DeviceAgent.Version, c.DeviceName, c.WorkerUrl, c.GrpcEndpoint, c.ConfigFile))
+        api.MapGet("/info", (ConfigHolder config) =>
+            {
+                var c = config.Current;
+                return new AgentInfo(DeviceAgent.Version, c.DeviceName, c.WorkerUrl, c.GrpcEndpoint, c.ConfigFile);
+            })
             .WithName("GetAgentInfo");
         // Unknown API paths are a 404, not the web page.
         api.MapFallback(() => Results.NotFound());
@@ -40,15 +47,28 @@ public static class WebEndpoints
         return app;
     }
 
+    static string QrCode(SetupInfo setup)
+    {
+        using var generator = new QRCodeGenerator();
+        using var data = generator.CreateQrCode($"paneo://setup?v=1&n={setup.Name}&k={setup.Code}", QRCodeGenerator.ECCLevel.M);
+        var svg = new SvgQRCode(data).GetGraphic(8);
+        return "data:image/svg+xml;base64," + Convert.ToBase64String(Encoding.UTF8.GetBytes(svg));
+    }
+
     /// <summary>What the player page (/player) shows, and the downloaded files.</summary>
     static void MapPlayer(RouteGroupBuilder api)
     {
-        api.MapGet("/player", (ContentStore content, AgentStatus status, HttpResponse response) =>
+        api.MapGet("/player", (ContentStore content, AgentStatus status, HttpContext context) =>
         {
-            response.Headers.CacheControl = "no-store";
+            context.Response.Headers.CacheControl = "no-store";
             var state = Playback.At(content.Plan, DateTimeOffset.UtcNow);
             // A device that still has to be approved shows its fingerprint instead of content.
-            return status.Pending is { } pending ? state with { Zones = [], Registration = pending } : state;
+            if (status.Pending is { } pending)
+                state = state with { Zones = [], Registration = pending };
+            // The code gives control over the device: only for the browser on the device itself.
+            return status.Setup is { } setup && context.Connection.RemoteIpAddress is { } remote && IPAddress.IsLoopback(remote)
+                ? state with { Setup = new SetupScreen(setup.Name, setup.Code, QrCode(setup)) }
+                : state;
         }).WithName("GetPlayerState");
 
         api.MapGet("/files/{name}", (string name, ContentStore content, HttpResponse response) =>

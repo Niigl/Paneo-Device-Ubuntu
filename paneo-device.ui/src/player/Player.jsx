@@ -83,7 +83,20 @@ function Zone({ zone }) {
 function background(state) {
     if (!state.json) return ""; // not loaded yet: stay black instead of flashing an image
     if (state.registration) return "waiting-registration";
-    return state.zones.length ? "" : "waiting-content";
+    if (state.zones.length) return "";
+    return state.setup ? "waiting-registration" : "waiting-content";
+}
+
+// QR code for the Paneo app, to set the device up over Bluetooth.
+function Setup({ setup }) {
+    return (
+        <div className="setup">
+            <img src={setup.qr} alt="" />
+            <p>Mit der Paneo-App einrichten</p>
+            <p>{setup.name}</p>
+            <p className="code">{setup.code.match(/.{1,4}/g).join(" ")}</p>
+        </div>
+    );
 }
 
 export default function Player() {
@@ -97,6 +110,7 @@ export default function Player() {
                         <p>Wartet auf Freigabe im Management</p>
                         <p className="fingerprint">{state.registration.fingerprint}</p>
                         <p>{state.registration.deviceName}</p>
+                        {state.setup && <Setup setup={state.setup} />}
                     </div>
                 </div>
             )}
@@ -107,10 +121,24 @@ export default function Player() {
                     </div>
                 </div>
             )}
+            {!state.registration && state.setup && !state.zones.length && (
+                <div className="notice">
+                    <div className="card">
+                        <Setup setup={state.setup} />
+                    </div>
+                </div>
+            )}
             {state.zones.map((zone, i) => (
                 // A new schedule (or a new occurrence) starts every zone from the beginning.
                 <Zone key={`${state.scheduleId}:${state.startUnixMs}:${i}:${JSON.stringify(zone)}`} zone={zone} />
             ))}
+            {!state.registration && state.setup && state.zones.length > 0 && (
+                <div className="notice setup-corner">
+                    <div className="card">
+                        <Setup setup={state.setup} />
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

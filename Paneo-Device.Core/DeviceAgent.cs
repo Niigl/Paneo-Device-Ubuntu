@@ -63,7 +63,7 @@ public static class DeviceAgent
             }
 
             // 3. mTLS gRPC connection + status + automatic certificate renewal
-            var conn = new DeviceConnection(cfg, store, content, identity.KeyPem, identity.CsrPem, creds, log);
+            var conn = new DeviceConnection(cfg, store, content, identity.KeyPem, identity.CsrPem, creds, log, status);
             switch (await conn.RunAsync(ct))
             {
                 case ConnectionEnd.CertificateExpired:

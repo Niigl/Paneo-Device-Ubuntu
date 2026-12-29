@@ -32,6 +32,58 @@ Das Paket installiert:
 Ohne ausgefüllte Konfiguration beendet sich der Dienst mit Exit-Code 78 und wird nicht
 neu gestartet, bis `systemctl restart paneo-device` nach dem Anpassen der Datei.
 
+## Einrichten mit dem iPhone (Bluetooth LE, nur Linux)
+
+Mit `bluetooth.enabled: true` (Standard in neuen Installationen) kann die Paneo-App WLAN oder LAN,
+CA-Zertifikat und Worker-Adresse setzen und ein Terminal öffnen. Ohne Worker-Adresse beendet sich der
+Dienst dann nicht, sondern wartet auf die App. Protokoll und Swift-Beispiel:
+[docs/ble-protocol.md](docs/ble-protocol.md).
+
+```bash
+sudo passwd root     # einmalig: Passwort für das Terminal in der App
+```
+
+Bei einem Update mit selbst geänderter `config.yml` von Hand ergänzen:
+
+```yaml
+bluetooth:
+  enabled: true
+```
+
+**Wann Bluetooth offen ist:** solange das Gerät nicht eingerichtet ist oder auf die Freigabe wartet,
+sowie bei einem freigegebenen Gerät ohne Verbindung 10 Minuten lang nach dem Start (nach 30 Sekunden
+ohne Verbindung). Ein verbundenes Gerät ist zu. Zum Umkonfigurieren also die Netzverbindung trennen
+und neu starten.
+
+**Code:** Solange Bluetooth offen ist, zeigt der Player Name, QR-Code und Code (auch im Log:
+`journalctl -u paneo-device | grep "bluetooth setup"`). Ohne den Code ist keine Verbindung möglich.
+**Wer den Code sieht und das Root-Passwort kennt, hat root; schon mit dem Code allein lässt sich das
+Gerät an einen anderen Worker hängen.**
+
+Die Einstellungen der App stehen in `/var/lib/paneo-device/provisioned.yml` und haben Vorrang vor
+`config.yml`. Zum Zurücksetzen die Datei löschen und den Dienst neu starten. Netzwerkeinstellungen
+brauchen NetworkManager (Standard bei Raspberry Pi OS, nicht bei Ubuntu Server); die Verbindungen
+heißen `paneo-wifi` und `paneo-lan`.
+
+## Reset-Schalter (GPIO, nur Linux)
+
+Schalter oder Taster zwischen einem GPIO und GND anschließen (z. B. GPIO17 = Pin 11 und Pin 9), ein
+Widerstand ist nicht nötig. **Nie 5 V oder 3,3 V an den Pin legen.** In `/etc/paneo/config.yml`:
+
+```yaml
+gpio:
+  reset_pin: 17      # BCM-Nummer, nicht die Pin-Position
+  hold_seconds: 5
+```
+
+Wird der Schalter so lange gehalten, setzt sich das Gerät zurück und der Dienst startet neu (nach ca.
+10 Sekunden). Gelöscht werden Schlüssel, Zertifikate, Registrierung, Inhalte und die Einstellungen der
+App. Mit Bluetooth zusätzlich die Verbindungen `paneo-wifi` / `paneo-lan` und `worker` sowie
+`device.name` aus `config.yml` (Sicherung: `config.yml.bak`). Ohne Bluetooth bleibt `config.yml`
+unverändert, das Gerät registriert sich beim selben Worker neu. Das alte Gerät bleibt im Management
+stehen und kann dort gelöscht werden. Ein Schalter, der schon beim Start geschlossen ist, löst erst
+nach einmaligem Öffnen aus.
+
 ## Zeitpläne anzeigen (Player)
 
 Der Agent holt die Zeitpläne, denen das Gerät im Management zugewiesen ist, samt Dateien über den
@@ -47,9 +99,13 @@ Kiosk-Modus, der Ton ohne Klick abspielen darf.
 
 - **Windows:** mit `player.open_browser: true` (oder `--open-player`) öffnet der Agent selbst Edge
   bzw. Chrome im Vollbild.
-- **Ubuntu (Paket):** der Systemdienst kann keine Fenster öffnen. Einmalig den Autostart für den
-  angemeldeten Benutzer einrichten:
-  `cp /usr/share/paneo-device/paneo-player.desktop ~/.config/autostart/`
+- **Linux (Paket):** mit `player.open_browser: true` (Standard in neuen Installationen) startet der
+  Dienst Chromium im Kiosk-Modus in der Desktop-Sitzung des angemeldeten Benutzers und öffnet ihn nach
+  dem Schließen wieder. Voraussetzung: Desktop mit automatischer Anmeldung (Raspberry Pi OS: `sudo
+  raspi-config` → System Options → Auto Login) und installiertes Chromium. Ohne Desktop (z. B.
+  Raspberry Pi OS Lite) wird nichts angezeigt. Die Adresse ist immer `/player` des Agents. Den früher
+  eingerichteten Autostart entfernen, sonst öffnet sich der Player doppelt:
+  `rm ~/.config/autostart/paneo-player.desktop`
 
 Von Hand:
 

@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <None Include="..\packaging\config.yml" Link="example-config.yml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Paneo-Device.Host\config.yml" Link="windows-config.yml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

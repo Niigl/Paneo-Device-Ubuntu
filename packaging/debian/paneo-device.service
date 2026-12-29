@@ -2,7 +2,7 @@
 Description=Paneo device agent
 Documentation=file:///usr/share/doc/paneo-device/README.md
 Wants=network-online.target
-After=network-online.target
+After=network-online.target bluetooth.service
 
 [Service]
 Type=simple

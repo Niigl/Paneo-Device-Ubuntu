@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Paneo.Device.Tests;
 
 public class ConfigTests
@@ -5,13 +7,25 @@ public class ConfigTests
     static Cli Cli(params string[] args) => Core.Cli.Parse(args, _ => null);
 
     [Fact]
-    public void ExampleConfigParsesButNeedsWorker()
+    public void ExampleConfigWaitsForSetupOverBluetooth()
     {
-        // The shipped example is valid YAML for this layout, but the worker still has to be set.
+        // The shipped example is valid YAML for this layout, the worker is set by hand or by the app.
         var file = Config.ParseFile(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "example-config.yml")));
-        Assert.Equal(30UL, file.StatusSeconds);
-        var err = Assert.Throws<ConfigException>(() => Config.Merge(Cli(), file, null));
-        Assert.Contains("worker.url", err.Message);
+        var cfg = Config.Merge(Cli(), file, null);
+        Assert.True(cfg.Bluetooth);
+        Assert.False(cfg.IsComplete);
+    }
+
+    [Theory]
+    [InlineData("example-config.yml")]
+    [InlineData("windows-config.yml")]
+    public void TemplatesListEverySetting(string name)
+    {
+        // With every "# key: value" line active, each setting of the file has a value.
+        var text = Regex.Replace(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, name)),
+            @"^( *)# ([a-z_]+: )", "$1$2", RegexOptions.Multiline);
+        var file = Config.ParseFile(text);
+        Assert.All(typeof(FileConfig).GetProperties(), p => Assert.True(p.GetValue(file) is not null, p.Name));
     }
 
     [Fact]

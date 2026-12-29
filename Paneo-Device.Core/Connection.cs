@@ -29,12 +29,14 @@ public sealed class DeviceConnection
     readonly string _keyPem;
     readonly string _csrPem;
     readonly ILogger _log;
+    readonly AgentStatus? _status;
     Credentials _creds;
     DateTime? _lastRenewAttempt;
     TimeSpan _backoff = InitialBackoff;
 
-    public DeviceConnection(Config cfg, Store store, ContentStore content, string keyPem, string csrPem, Credentials creds, ILogger log)
+    public DeviceConnection(Config cfg, Store store, ContentStore content, string keyPem, string csrPem, Credentials creds, ILogger log, AgentStatus? status = null)
     {
+        _status = status;
         _cfg = cfg;
         _store = store;
         _content = content;
@@ -147,6 +149,8 @@ public sealed class DeviceConnection
             "connected as device {DeviceId}, reporting status every {Seconds}s (certificate valid until {ValidUntil}, renewal from {RenewalFrom})",
             _creds.DeviceId, (int)interval.TotalSeconds, Validity.Format(validity.NotAfter), Validity.Format(validity.RenewalDueAt));
         _backoff = InitialBackoff;
+        if (_status is not null)
+            _status.Connected = true;
 
         // Schedules and files are synced next to the status reports, so a long download
         // does not delay them. Stops before the channel is closed.
@@ -162,6 +166,8 @@ public sealed class DeviceConnection
         }
         finally
         {
+            if (_status is not null)
+                _status.Connected = false;
             await stopSync.CancelAsync();
             await sync;
             await management;

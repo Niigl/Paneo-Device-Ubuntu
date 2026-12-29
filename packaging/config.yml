@@ -5,6 +5,7 @@
 #
 # Every value can also be overridden with an environment variable (PANEO_*)
 # or a command line parameter, see: paneo-device --help
+# Lines starting with "#" are not active and show the default or an example.
 
 worker:
   # HTTP API of the worker (registration + approval polling).   [required]
@@ -36,10 +37,10 @@ device:
 
 intervals:
   # Seconds between approval polls while waiting for the admin.
-  poll_seconds: 5
+  # poll_seconds: 5
   # Seconds between status reports (system values + connected displays).
   # The worker can override this (Device:StatusIntervalSeconds).
-  status_seconds: 30
+  # status_seconds: 30
 
 http:
   # Address(es) of the local HTTP API, separated by ";". Default: only reachable
@@ -47,9 +48,22 @@ http:
   # listen: http://localhost:5080
 
 player:
-  # Only when the agent is started by the logged in user: the systemd service cannot open
-  # windows, there the autostart entry of the package opens the player (see README).
-  # open_browser: false
+  # Show the player full screen in Chromium. The service opens it in the desktop of the logged in
+  # user (needs a desktop with automatic login) and again if it is closed.
+  open_browser: true
+
+bluetooth:
+  # Setup with the Paneo app over Bluetooth LE: WLAN/LAN, CA, worker and a terminal.
+  # Only open while the device is not set up, waits for its approval, or for 10 minutes
+  # after a start without connection. The code for the app is shown on the screen.
+  enabled: true
+
+gpio:
+  # Reset switch (Raspberry Pi): between this pin and GND, e.g. GPIO17 (header pin 11) and pin 9.
+  # Held for hold_seconds, the device forgets identity, certificates, content, app settings,
+  # network connections of the app and the worker settings.
+  # reset_pin: 17
+  # hold_seconds: 5
 
 # Log level: error, warn, info, debug, trace.
-log_level: info
+# log_level: info

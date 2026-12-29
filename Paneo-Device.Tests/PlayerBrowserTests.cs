@@ -16,3 +16,20 @@ public class PlayerBrowserTests
         Assert.Contains("--autoplay-policy=no-user-gesture-required", PlayerBrowser.Arguments(cfg));
     }
 }
+
+public class LinuxKioskTests
+{
+    static string Session(string type = "wayland", string cls = "user", string remote = "no", string user = "1000") =>
+        $"User={user}\nName=pi\nType={type}\nClass={cls}\nRemote={remote}\nState=active\nDisplay=\n";
+
+    [Fact]
+    public void OnlyTheLocalDesktopOfAUserGetsThePlayer()
+    {
+        Assert.Equal("pi", LinuxKiosk.ParseSession(Session())!.User);
+        Assert.NotNull(LinuxKiosk.ParseSession(Session("x11")));
+        Assert.Null(LinuxKiosk.ParseSession(Session("tty")));
+        Assert.Null(LinuxKiosk.ParseSession(Session(cls: "greeter")));
+        Assert.Null(LinuxKiosk.ParseSession(Session(remote: "yes")));
+        Assert.Null(LinuxKiosk.ParseSession(Session(user: "0")));
+    }
+}

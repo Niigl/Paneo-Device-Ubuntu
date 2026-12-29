@@ -13,6 +13,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
+    <PackageReference Include="Tmds.DBus" Version="0.95.2" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 

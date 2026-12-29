@@ -57,3 +57,32 @@ body,
   font: bold 10vmin ui-monospace, Consolas, monospace;
   letter-spacing: 0.15em;
 }
+
+.setup img {
+  width: 28vmin;
+  height: 28vmin;
+  background: #fff;
+}
+
+.setup .code {
+  font: 2.2vmin ui-monospace, Consolas, monospace;
+}
+
+/* Over running content (device offline): small, in the lower right corner. */
+.notice.setup-corner {
+  position: absolute;
+  right: 2vmin;
+  bottom: 2vmin;
+  height: auto;
+  font-size: 1.6vmin;
+  z-index: 1;
+}
+
+.setup-corner .setup img {
+  width: 16vmin;
+  height: 16vmin;
+}
+
+.setup-corner .setup .code {
+  font-size: 1.4vmin;
+}

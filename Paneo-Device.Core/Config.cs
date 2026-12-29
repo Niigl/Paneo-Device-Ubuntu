@@ -46,6 +46,15 @@ public sealed record Config
     public bool ForceRenew { get; init; }
     /// <summary>Open the player page in a full screen browser (with sound) when the agent starts.</summary>
     public bool OpenPlayer { get; init; }
+    /// <summary>Setup by the app over Bluetooth LE (Linux).</summary>
+    public bool Bluetooth { get; init; }
+    /// <summary>Bluetooth only exists on Linux.</summary>
+    public bool BluetoothActive => Bluetooth && OperatingSystem.IsLinux();
+    /// <summary>BCM number of the reset switch, null = no switch (Linux).</summary>
+    public int? GpioResetPin { get; init; }
+    public ulong GpioHoldSeconds { get; init; } = 5;
+    /// <summary>False only with <see cref="Bluetooth"/>, while the worker is still to be set up.</summary>
+    public bool IsComplete => WorkerUrlRaw.Length > 0 && GrpcEndpoint.Length > 0;
 
     /// <summary>Default address of the local HTTP API (only reachable from the device itself).</summary>
     public const string DefaultHttpListen = "http://localhost:5080";
@@ -59,21 +68,27 @@ public sealed record Config
     public TimeSpan StatusInterval => TimeSpan.FromSeconds(Math.Max(1UL, StatusIntervalSecs));
 
     /// <summary>Parses the command line, reads the config file and merges everything.</summary>
-    public static Config Load(string[] args)
+    public static Config Load(string[] args) => Load(args, null);
+
+    /// <param name="provisioned">Overrides of the app, default: the saved ones of the state directory.</param>
+    internal static Config Load(string[] args, FileConfig? provisioned)
     {
         var cli = Cli.Parse(args, Environment.GetEnvironmentVariable);
         var (file, path) = ReadFile(cli.Config);
-        return Merge(cli, file, path);
+        var stateDir = NonEmpty(cli.StateDir) ?? NonEmpty(file.DeviceStateDir) ?? DefaultStateDir();
+        return Merge(cli, Provisioning.Overlay(file, provisioned ?? Provisioning.Read(stateDir)), path);
     }
 
     internal static Config Merge(Cli cli, FileConfig file, string? configFile)
     {
         var source = configFile ?? DefaultConfigPath;
 
+        var bluetooth = cli.Bluetooth ?? file.Bluetooth ?? false;
+        // With Bluetooth the app can set the worker later.
         var workerUrl = NonEmpty(cli.WorkerUrl) ?? NonEmpty(file.WorkerUrl)
-            ?? throw new ConfigException($"worker URL missing: set worker.url in {source} (or --worker-url / PANEO_WORKER_URL)");
+            ?? (bluetooth ? "" : null) ?? throw new ConfigException($"worker URL missing: set worker.url in {source} (or --worker-url / PANEO_WORKER_URL)");
         var grpcEndpoint = NonEmpty(cli.GrpcEndpoint) ?? NonEmpty(file.WorkerGrpcEndpoint)
-            ?? throw new ConfigException($"gRPC endpoint missing: set worker.grpc_endpoint in {source} (or --grpc-endpoint / PANEO_GRPC_ENDPOINT)");
+            ?? (bluetooth ? "" : null) ?? throw new ConfigException($"gRPC endpoint missing: set worker.grpc_endpoint in {source} (or --grpc-endpoint / PANEO_GRPC_ENDPOINT)");
 
         var resolve = NonEmpty(cli.WorkerResolve) ?? NonEmpty(file.WorkerResolve);
 
@@ -92,12 +107,16 @@ public sealed record Config
             LogLevel = NonEmpty(cli.LogLevel) ?? NonEmpty(file.LogLevel) ?? "info",
             ForceRenew = cli.ForceRenew,
             OpenPlayer = cli.OpenPlayer ?? file.OpenPlayer ?? false,
+            Bluetooth = bluetooth,
+            GpioResetPin = file.GpioResetPin is not { } pin ? null
+                : pin <= 53 ? (int)pin : throw new ConfigException($"gpio.reset_pin: expected a BCM number from 0 to 53 (got {pin})"),
+            GpioHoldSeconds = Math.Clamp(file.GpioHoldSeconds ?? 5, 1, 60),
             HttpListen = NonEmpty(cli.HttpListen) ?? NonEmpty(file.HttpListen) ?? DefaultHttpListen,
         };
 
         foreach (var (name, url) in new[] { ("worker.url", cfg.WorkerUrlRaw), ("worker.grpc_endpoint", cfg.GrpcEndpoint) })
         {
-            if (!(url.StartsWith("https://", StringComparison.Ordinal) || url.StartsWith("http://", StringComparison.Ordinal)))
+            if (url.Length > 0 && !(url.StartsWith("https://", StringComparison.Ordinal) || url.StartsWith("http://", StringComparison.Ordinal)))
                 throw new ConfigException($"{name} must start with https:// (got '{url}')");
         }
         foreach (var url in cfg.HttpListen.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -252,6 +271,27 @@ public sealed record Config
                         }
                     }
                     break;
+                case "bluetooth":
+                    foreach (var (k, v) in Entries(AsMapping(value, "bluetooth")))
+                    {
+                        switch (k)
+                        {
+                            case "enabled": file.Bluetooth = Bool(v, "bluetooth.enabled"); break;
+                            default: throw Unknown($"bluetooth.{k}");
+                        }
+                    }
+                    break;
+                case "gpio":
+                    foreach (var (k, v) in Entries(AsMapping(value, "gpio")))
+                    {
+                        switch (k)
+                        {
+                            case "reset_pin": file.GpioResetPin = UInt(v, "gpio.reset_pin"); break;
+                            case "hold_seconds": file.GpioHoldSeconds = UInt(v, "gpio.hold_seconds"); break;
+                            default: throw Unknown($"gpio.{k}");
+                        }
+                    }
+                    break;
                 case "log_level":
                     file.LogLevel = Scalar(value, "log_level");
                     break;
@@ -314,6 +354,9 @@ internal sealed class FileConfig
     public string? LogLevel { get; set; }
     public string? HttpListen { get; set; }
     public bool? OpenPlayer { get; set; }
+    public bool? Bluetooth { get; set; }
+    public ulong? GpioResetPin { get; set; }
+    public ulong? GpioHoldSeconds { get; set; }
 }
 
 /// <summary>Command line parameters, each with an environment variable fallback.</summary>
@@ -333,6 +376,7 @@ internal sealed class Cli
     public bool ForceRenew { get; private set; }
     public string? HttpListen { get; private set; }
     public bool? OpenPlayer { get; private set; }
+    public bool? Bluetooth { get; private set; }
 
     sealed record Option(string Name, string Env, string Help, Action<Cli, string> Set, bool Flag = false, bool Hidden = false);
 
@@ -377,6 +421,9 @@ internal sealed class Cli
         new("--open-player", "PANEO_OPEN_PLAYER",
             "Open the player in a full screen browser with sound when the agent starts.",
             (c, v) => c.OpenPlayer = ParseBool("--open-player", v), Flag: true),
+        new("--bluetooth", "PANEO_BLUETOOTH",
+            "Setup by the app over Bluetooth LE (Linux).",
+            (c, v) => c.Bluetooth = ParseBool("--bluetooth", v), Flag: true),
         new("--force-renew", "PANEO_FORCE_RENEW",
             "Testing only: renew the certificate once right after connecting, even if not due yet.",
             (c, v) => c.ForceRenew = ParseBool("--force-renew", v), Flag: true, Hidden: true),

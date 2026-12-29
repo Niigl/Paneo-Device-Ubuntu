@@ -1,11 +1,10 @@
-# Paneo device agent – test configuration for Windows (development only).
+# Paneo device agent
 #
 # Copied next to paneo-device.exe on build and read automatically there.
 # On Ubuntu the agent reads /etc/paneo/config.yml instead (see packaging/config.yml).
 
 worker:
   # HTTP API of the worker (registration + approval polling).
-  # Worker on this PC: localhost; worker elsewhere: its IP or host name, e.g. https://192.168.1.20:7098
   url: https://localhost:7098
 
   # gRPC port of the worker, used after approval (mTLS).
@@ -15,8 +14,7 @@ worker:
   # host in grpc_endpoint (e.g. grpc_endpoint uses an IP, the certificate is for "localhost").
   # grpc_domain: localhost
 
-  # Extra CA (PEM) for the worker HTTP API. Not needed for the ASP.NET dev certificate
-  # on Windows once it is trusted (dotnet dev-certs https --trust).
+  # Extra CA (PEM) for the worker HTTP API.
   # ca_file: C:\paneo\worker-dev-ca.pem
 
   # Resolve the host name of "url" to a fixed IP, HOST=IP (keeps TLS host name checks).
@@ -25,7 +23,6 @@ worker:
 device:
   name: windows-01
   # Default on Windows: %LOCALAPPDATA%\paneo-device
-  # state_dir: C:\paneo\state
 
 intervals:
   poll_seconds: 5
@@ -37,7 +34,16 @@ http:
   # listen: http://localhost:5080
 
 player:
-  # Opens the player full screen with sound when the agent starts (Alt+F4 closes it).
+  # Opens the player full screen with sound when the agent starts.
   open_browser: true
 
-log_level: info
+# Linux only, without effect on Windows (see packaging/config.yml).
+bluetooth:
+  # enabled: false
+
+gpio:
+  # reset_pin: 17
+  # hold_seconds: 5
+
+# Log level: error, warn, info, debug, trace.
+# log_level: info
