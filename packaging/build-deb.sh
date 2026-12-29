@@ -1,29 +1,36 @@
 #!/bin/bash
 # Builds the Debian package: dist/paneo-device_<version>-1_<arch>.deb
 #
-# Runs on Linux (e.g. WSL, needs dpkg-deb). Self-contained single file, no .NET runtime needed
-# on the device (glibc dependency: build on an Ubuntu version not newer than the devices).
+# Runs on Linux (needs dpkg-deb). Self-contained single file, no .NET runtime needed on the device.
+# On Windows use packaging/build.ps1, which publishes there and runs this script in Docker.
 # Prerequisites: .NET 10 SDK, Node.js + npm (frontend), dpkg-deb
 #   sudo apt install dotnet-sdk-10.0
+# ARCH=arm64 builds for another architecture (Raspberry Pi OS 64 bit).
+# SKIP_PUBLISH=1 packages an existing publish output in build/publish-<rid>.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-case "$(dpkg --print-architecture)" in
+ARCH=${ARCH:-$(dpkg --print-architecture)}
+case "$ARCH" in
     amd64) RID=linux-x64 ;;
     arm64) RID=linux-arm64 ;;
-    *) echo "unsupported architecture $(dpkg --print-architecture)" >&2; exit 1 ;;
+    *) echo "unsupported architecture $ARCH" >&2; exit 1 ;;
 esac
-ARCH=$(dpkg --print-architecture)
 VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
 PKG_VERSION="${VERSION}-1"
 
-OUT=build/publish
-ROOT=build/deb
-rm -rf "$OUT" "$ROOT"
+OUT=build/publish-$RID
+# Outside of the source tree: on a mounted Windows folder the file modes cannot be set.
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+ROOT=$TMP/root
 
-echo ">> dotnet publish ($RID, self-contained single file)"
-dotnet publish Paneo-Device.Host/Paneo-Device.Host.csproj -c Release -r "$RID" --self-contained \
-    -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o "$OUT"
+if [ -z "${SKIP_PUBLISH:-}" ]; then
+    rm -rf "$OUT"
+    echo ">> dotnet publish ($RID, self-contained single file)"
+    dotnet publish Paneo-Device.Host/Paneo-Device.Host.csproj -c Release -r "$RID" --self-contained \
+        -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o "$OUT"
+fi
 
 install -Dm755 "$OUT/paneo-device"                  "$ROOT/usr/bin/paneo-device"
 install -Dm644 packaging/config.yml                 "$ROOT/etc/paneo/config.yml"

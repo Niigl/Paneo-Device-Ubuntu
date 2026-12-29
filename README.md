@@ -190,12 +190,13 @@ setzt deshalb bewusst kein `MemoryDenyWriteExecute=yes`, das würde den JIT bloc
 
 ### Paket bauen
 
-`dpkg-deb` gibt es nur unter Linux, das Paket wird daher unter Linux (z. B. WSL) gebaut:
+Unter Windows (.NET 10 SDK, Node.js und Docker Desktop):
 
-```bash
-sudo apt install dotnet-sdk-10.0                    # einmalig
-packaging/build-deb.sh                              # -> dist/paneo-device_<version>-1_<arch>.deb
+```powershell
+.\packaging\build.ps1                               # Debian / Ubuntu x64
+.\packaging\build.ps1 -Arch arm64                   # Raspberry Pi OS 64 bit
+.\packaging\build.ps1 -Format rpm                   # Rocky / Fedora / RHEL
 ```
 
-Das Paket muss auf einer Ubuntu-Version gebaut werden, die nicht neuer ist als die der
-Zielgeräte (glibc-Abhängigkeit). Zur Laufzeit wird zusätzlich OpenSSL (`libssl3`) benötigt.
+Unter Linux direkt: `packaging/build-deb.sh` bzw. `packaging/build-rpm.sh` (braucht `rpmbuild`), mit
+`ARCH=arm64` für den Pi. Die Pakete landen in `dist/`. Zur Laufzeit wird OpenSSL 3 benötigt.
