@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <Protobuf Include="Protos\schedule.proto" ProtoRoot="Protos" GrpcServices="None" />
+    <Protobuf Include="Protos\session.proto" ProtoRoot="Protos" GrpcServices="None" />
     <Protobuf Include="Protos\device.proto" ProtoRoot="Protos" GrpcServices="Client" />
   </ItemGroup>
 

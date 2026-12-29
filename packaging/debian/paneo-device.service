@@ -12,32 +12,12 @@ RestartSec=10
 # Exit code 78 = configuration incomplete/invalid: do not restart until the config is fixed.
 RestartPreventExitStatus=78
 
-# Own unprivileged user, created by systemd. Only the state directory is writable.
-DynamicUser=yes
+# Runs as root: the management offers a root shell, updates and services (Linux). That also rules
+# out sandboxing options here, the shell and package manager would inherit them.
+User=root
 StateDirectory=paneo-device
 StateDirectoryMode=0700
 Environment=PANEO_STATE_DIR=/var/lib/paneo-device
-
-# Hardening (reading /sys/class/drm for the displays still works).
-# No MemoryDenyWriteExecute: the .NET JIT needs writable+executable memory.
-NoNewPrivileges=yes
-ProtectSystem=strict
-ProtectHome=yes
-PrivateTmp=yes
-PrivateDevices=yes
-ProtectKernelTunables=yes
-ProtectKernelModules=yes
-ProtectKernelLogs=yes
-ProtectControlGroups=yes
-ProtectClock=yes
-ProtectHostname=yes
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
-RestrictNamespaces=yes
-RestrictRealtime=yes
-RestrictSUIDSGID=yes
-LockPersonality=yes
-SystemCallArchitectures=native
-CapabilityBoundingSet=
 
 [Install]
 WantedBy=multi-user.target

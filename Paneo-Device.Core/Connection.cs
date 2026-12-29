@@ -152,6 +152,10 @@ public sealed class DeviceConnection
         // does not delay them. Stops before the channel is closed.
         using var stopSync = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var sync = new ContentSync(client, _creds.DeviceId, _content, _log).RunAsync(interval, stopSync.Token);
+        // Terminal, updates and services exist on Linux only.
+        var management = OperatingSystem.IsLinux()
+            ? new ManagementSessions(client, _creds.DeviceId, _log).RunAsync(InitialBackoff * 5, stopSync.Token)
+            : Task.CompletedTask;
         try
         {
             return await ReportAsync(client, collector, validity, interval, lastDisplays, ct);
@@ -160,6 +164,7 @@ public sealed class DeviceConnection
         {
             await stopSync.CancelAsync();
             await sync;
+            await management;
         }
     }
 

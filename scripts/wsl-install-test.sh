@@ -17,7 +17,7 @@ echo ">> Windows host from WSL: $HOST"
 
 sudo apt-get install -y "./$DEB"
 
-# The service runs as an unprivileged dynamic user: the CA file must be world-readable.
+# The CA file of the dev worker, readable for everybody (it is public).
 sudo install -m 0644 "$HOME/paneo/worker-dev-ca.pem" /etc/paneo/worker-dev-ca.pem
 
 sudo cp /etc/paneo/config.yml /etc/paneo/config.yml.dist

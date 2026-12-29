@@ -75,9 +75,24 @@ sudo systemctl restart paneo-device
 journalctl -u paneo-device -f
 ```
 
-Der Dienst läuft als eigener, unprivilegierter Benutzer (`DynamicUser`) und darf nur nach
-`/var/lib/paneo-device` schreiben. Die Display-Erkennung liest `/sys/class/drm` und braucht
-dafür keine Root-Rechte.
+Der Dienst läuft als **root**, weil das Management darüber eine Root-Shell, Updates und Services
+anbietet (siehe unten).
+
+## Verwaltung aus dem Management (nur Linux)
+
+Unter **Geräte → Verwalten** stehen für verbundene Linux-Geräte zur Verfügung:
+
+- **Terminal:** Login-Shell als root auf einem Pseudo-Terminal.
+- **Updates:** `apt-get update` + `apt list --upgradable` bzw. `dnf check-update`, Installation mit
+  `apt-get upgrade --with-new-pkgs` bzw. `dnf upgrade`. Der Agent wählt die Befehle selbst. Das Upgrade
+  läuft als eigene Unit `paneo-upgrade` und wird durch eine getrennte Verbindung nicht abgebrochen.
+- **Services:** `systemctl status`, Starten, Stoppen und Neustarten einer festen Liste. Neue Dienste in
+  [SystemCommands.cs](Paneo-Device.Core/SystemCommands.cs) bei `AptServices` bzw. `DnfServices` eintragen und
+  den Agent neu ausrollen. Dienste in `RestartOnly` (Agent, Netzwerk, DNS) lassen sich nur neu starten.
+
+Die Verbindung läuft Browser → Master (WebSocket) → Worker → Gerät (gRPC/mTLS); öffnen dürfen sie nur
+Admins. **Wer Admin im Management ist (oder Master bzw. Worker kontrolliert), hat damit root auf den
+Geräten.**
 
 ## Konfiguration
 
@@ -111,12 +126,11 @@ Voraussetzungen auf der Worker-Seite:
 
 ```bash
 sudo systemctl stop paneo-device
-sudo rm -rf /var/lib/private/paneo-device/*
+sudo rm -rf /var/lib/paneo-device/*
 sudo systemctl start paneo-device
 ```
 
-(Mit `DynamicUser` liegt das Verzeichnis tatsächlich unter `/var/lib/private/paneo-device`,
-`/var/lib/paneo-device` ist ein Link darauf.) Ein abgelaufenes Zertifikat erkennt der Agent
+Ein abgelaufenes Zertifikat erkennt der Agent
 selbst und registriert sich dann automatisch neu.
 
 ## Entwicklung
