@@ -3,7 +3,7 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
-namespace Paneo.Device;
+namespace Paneo.Device.Core;
 
 public readonly record struct Validity(DateTimeOffset NotBefore, DateTimeOffset NotAfter)
 {

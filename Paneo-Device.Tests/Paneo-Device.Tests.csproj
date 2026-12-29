@@ -17,10 +17,11 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="Paneo.Device.Core" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Paneo-Device\Paneo-Device.csproj" />
+    <ProjectReference Include="..\Paneo-Device.Core\Paneo-Device.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

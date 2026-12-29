@@ -5,7 +5,7 @@ using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 
-namespace Paneo.Device;
+namespace Paneo.Device.Core;
 
 internal static class Tls
 {

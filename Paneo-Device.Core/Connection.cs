@@ -6,7 +6,7 @@ using Grpc.Net.Client;
 using Microsoft.Extensions.Logging;
 using Paneo.Device.V1;
 
-namespace Paneo.Device;
+namespace Paneo.Device.Core;
 
 /// <summary>Why the connection loop ended (it never ends on network errors, those are retried).</summary>
 public enum ConnectionEnd

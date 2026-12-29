@@ -1,6 +1,6 @@
 using Grpc.Core;
 
-namespace Paneo.Device;
+namespace Paneo.Device.Core;
 
 internal static class Errors
 {

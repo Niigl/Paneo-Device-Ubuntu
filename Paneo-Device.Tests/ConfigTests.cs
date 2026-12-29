@@ -2,7 +2,7 @@ namespace Paneo.Device.Tests;
 
 public class ConfigTests
 {
-    static Cli Cli(params string[] args) => Device.Cli.Parse(args, _ => null);
+    static Cli Cli(params string[] args) => Core.Cli.Parse(args, _ => null);
 
     [Fact]
     public void ExampleConfigParsesButNeedsWorker()
@@ -40,7 +40,7 @@ public class ConfigTests
     public void EnvironmentIsOverriddenByCommandLine()
     {
         var env = new Dictionary<string, string> { ["PANEO_WORKER_URL"] = "https://env:1", ["PANEO_STATUS_INTERVAL"] = "7" };
-        var cli = Device.Cli.Parse(["--worker-url=https://cli:2", "--grpc-endpoint", "https://g:3"], k => env.GetValueOrDefault(k));
+        var cli = Core.Cli.Parse(["--worker-url=https://cli:2", "--grpc-endpoint", "https://g:3"], k => env.GetValueOrDefault(k));
         var cfg = Config.Merge(cli, new FileConfig(), null);
         Assert.Equal("https://cli:2", cfg.WorkerUrlRaw);
         Assert.Equal(7UL, cfg.StatusIntervalSecs);

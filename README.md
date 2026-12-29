@@ -91,13 +91,13 @@ Voraussetzung: .NET 10 SDK.
 ```bash
 dotnet build paneo-device.slnx
 dotnet test --solution paneo-device.slnx
-dotnet run --project Paneo-Device -- --help
+dotnet run --project Paneo-Device.Core -- --help
 ```
 
 | Pfad | Inhalt |
 |---|---|
-| `Paneo-Device/` | der Agent (Konsolenanwendung, Assembly `paneo-device`) |
-| `Paneo-Device/Protos/device.proto` | gRPC-Vertrag mit dem Worker (Client wird von `Grpc.Tools` generiert) |
+| `Paneo-Device.Core/` | der Agent (Konsolenanwendung, Assembly `paneo-device`) |
+| `Paneo-Device.Core/Protos/device.proto` | gRPC-Vertrag mit dem Worker (Client wird von `Grpc.Tools` generiert) |
 | `Paneo-Device.Tests/` | xUnit-Tests (Konfiguration, EDID, Zertifikate, …) |
 | `packaging/` | Beispielkonfiguration, systemd-Unit, Debian-Maintainer-Skripte, `build-deb.sh` |
 
@@ -114,7 +114,7 @@ Der Agent läuft unter Windows genauso (Registrierung, mTLS, Status, Zertifikats
 | Displays | `/sys/class/drm` + EDID | DisplayConfig-API + EDID aus der Registry |
 | CPU / RAM | `/proc` | Windows-API |
 
-Die Vorlage [Paneo-Device/config.yml](Paneo-Device/config.yml) wird beim Build bzw. Publish neben
+Die Vorlage [Paneo-Device.Core/config.yml](Paneo-Device.Core/config.yml) wird beim Build bzw. Publish neben
 die exe kopiert. Der Zustand liegt bewusst nicht im `bin`-Ordner, damit ein Rebuild das Gerät nicht
 neu registriert. Läuft der Agent unter einem anderen Benutzer (z. B. als Dienst), am besten
 `device.state_dir` fest setzen.
@@ -123,25 +123,20 @@ neu registriert. Läuft der Agent unter einem anderen Benutzer (z. B. als Dienst
 
 | Ziel | Befehl | Ergebnis |
 |---|---|---|
-| Windows, .NET-Runtime installiert | `dotnet publish Paneo-Device -p:PublishProfile=win-x64` | `bin/publish/win-x64/` (exe ~2 MB + `config.yml`) |
-| Windows, ohne installierte Runtime | `dotnet publish Paneo-Device -p:PublishProfile=win-x64-selfcontained` | `bin/publish/win-x64-selfcontained/` |
-| Linux, Native AOT (für das .deb) | `dotnet publish Paneo-Device -p:PublishProfile=linux-x64` | `bin/publish/linux-x64/` – **nur unter Linux** |
-| Linux ohne AOT, auch von Windows aus | `dotnet publish Paneo-Device -p:PublishProfile=linux-x64-portable` | `bin/publish/linux-x64-portable/paneo-device` |
+| Windows, .NET-Runtime installiert | `dotnet publish Paneo-Device.Core -p:PublishProfile=win-x64` | `bin/publish/win-x64/` (exe ~2 MB + `config.yml`) |
+| Windows, ohne installierte Runtime | `dotnet publish Paneo-Device.Core -p:PublishProfile=win-x64-selfcontained` | `bin/publish/win-x64-selfcontained/` |
+| Linux, self-contained (wie im .deb) | `dotnet publish Paneo-Device.Core -p:PublishProfile=linux-x64` | `bin/publish/linux-x64/paneo-device` |
 
-Native AOT wird nur für Linux-Ziele verwendet (`-r linux-*`), alle anderen Builds sind normale
-.NET-Anwendungen. Überschreiben mit `-p:PublishAot=true|false`. Die AOT-/Trim-Analyse läuft bei
-jedem Build mit, der Code bleibt also AOT-tauglich.
-
-Die portable Linux-Variante nutzt den JIT. Als systemd-Dienst dann `MemoryDenyWriteExecute=yes`
-aus der Unit entfernen, sonst kann der JIT blockiert werden.
+Alle Builds sind normale .NET-Anwendungen (JIT, kein Native AOT). Die self-contained Varianten
+bringen die Runtime mit, auf dem Gerät muss also kein .NET installiert sein. Die systemd-Unit
+setzt deshalb bewusst kein `MemoryDenyWriteExecute=yes`, das würde den JIT blockieren.
 
 ### Paket bauen
 
-Native AOT kompiliert nicht über Betriebssysteme hinweg, das Paket wird daher unter Linux
-(z. B. WSL) gebaut:
+`dpkg-deb` gibt es nur unter Linux, das Paket wird daher unter Linux (z. B. WSL) gebaut:
 
 ```bash
-sudo apt install dotnet-sdk-10.0 clang zlib1g-dev   # einmalig
+sudo apt install dotnet-sdk-10.0                    # einmalig
 packaging/build-deb.sh                              # -> dist/paneo-device_<version>-1_<arch>.deb
 ```
 

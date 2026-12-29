@@ -3,18 +3,12 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
-    <RootNamespace>Paneo.Device</RootNamespace>
+    <RootNamespace>Paneo.Device.Core</RootNamespace>
     <AssemblyName>paneo-device</AssemblyName>
     <Version>0.1.0</Version>
     <Description>Paneo device agent: registers the device at a Paneo worker and reports its status</Description>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <!-- The code stays Native-AOT safe on every build (trim/AOT analyzers). -->
-    <IsAotCompatible>true</IsAotCompatible>
-    <!-- Native AOT only for Linux publishes (dotnet publish -r linux-x64), Windows builds are
-         normal .NET apps without C++ toolchain. Override with -p:PublishAot=true/false.
-         Publish profiles (Properties/PublishProfiles) set it explicitly. -->
-    <PublishAot Condition="'$(PublishAot)' == '' and $(RuntimeIdentifier.StartsWith('linux'))">true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>

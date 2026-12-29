@@ -10,7 +10,7 @@ using System.Net;
 using Microsoft.Extensions.Logging;
 using YamlDotNet.RepresentationModel;
 
-namespace Paneo.Device;
+namespace Paneo.Device.Core;
 
 /// <summary>Invalid or incomplete configuration (process exits with <see cref="Program.ExitConfig"/>).</summary>
 public sealed class ConfigException(string message, Exception? inner = null) : Exception(message, inner);

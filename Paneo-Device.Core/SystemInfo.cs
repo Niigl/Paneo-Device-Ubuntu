@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using Paneo.Device.V1;
 
-namespace Paneo.Device;
+namespace Paneo.Device.Core;
 
 public static class SystemInfo
 {

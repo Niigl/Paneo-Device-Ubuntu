@@ -16,7 +16,7 @@ using System.Runtime.Versioning;
 using Microsoft.Win32;
 using Paneo.Device.V1;
 
-namespace Paneo.Device;
+namespace Paneo.Device.Core;
 
 
 internal static class WindowsDisplays

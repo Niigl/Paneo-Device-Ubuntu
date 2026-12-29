@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Console;
 
-namespace Paneo.Device;
+namespace Paneo.Device.Core;
 
 internal static class Program
 {

@@ -18,7 +18,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 
-namespace Paneo.Device;
+namespace Paneo.Device.Core;
 
 internal sealed record RegisterRequest(
     string DeviceName,

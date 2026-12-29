@@ -2,7 +2,7 @@
 
 using System.Runtime.InteropServices;
 
-namespace Paneo.Device;
+namespace Paneo.Device.Core;
 
 internal static class WindowsNative
 {

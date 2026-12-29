@@ -11,7 +11,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Paneo.Device;
+namespace Paneo.Device.Core;
 
 public sealed record PendingRegistration(
     [property: JsonPropertyName("request_id")] string RequestId,

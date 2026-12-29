@@ -19,7 +19,7 @@ StateDirectoryMode=0700
 Environment=PANEO_STATE_DIR=/var/lib/paneo-device
 
 # Hardening (reading /sys/class/drm for the displays still works).
-# MemoryDenyWriteExecute is fine: the agent is a Native AOT binary (no JIT).
+# No MemoryDenyWriteExecute: the .NET JIT needs writable+executable memory.
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
@@ -36,7 +36,6 @@ RestrictNamespaces=yes
 RestrictRealtime=yes
 RestrictSUIDSGID=yes
 LockPersonality=yes
-MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
 CapabilityBoundingSet=
 

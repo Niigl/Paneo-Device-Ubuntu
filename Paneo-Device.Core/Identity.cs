@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Logging;
 
-namespace Paneo.Device;
+namespace Paneo.Device.Core;
 
 public sealed class Identity
 {

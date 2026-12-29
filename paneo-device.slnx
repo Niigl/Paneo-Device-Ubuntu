@@ -1,4 +1,4 @@
 <Solution>
-  <Project Path="Paneo-Device/Paneo-Device.csproj" />
+  <Project Path="Paneo-Device.Core/Paneo-Device.Core.csproj" />
   <Project Path="Paneo-Device.Tests/Paneo-Device.Tests.csproj" />
 </Solution>

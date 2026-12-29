@@ -9,7 +9,7 @@
 
 using Paneo.Device.V1;
 
-namespace Paneo.Device;
+namespace Paneo.Device.Core;
 
 public static class Displays
 {
