@@ -46,5 +46,10 @@ http:
   # from the device itself. Use http://0.0.0.0:5080 to open it to the network.
   # listen: http://localhost:5080
 
+player:
+  # Only when the agent is started by the logged in user: the systemd service cannot open
+  # windows, there the autostart entry of the package opens the player (see README).
+  # open_browser: false
+
 # Log level: error, warn, info, debug, trace.
 log_level: info

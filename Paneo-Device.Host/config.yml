@@ -23,7 +23,7 @@ worker:
   # resolve: localhost=192.168.1.20
 
 device:
-  name: windows-test
+  name: windows-01
   # Default on Windows: %LOCALAPPDATA%\paneo-device
   # state_dir: C:\paneo\state
 
@@ -35,5 +35,9 @@ http:
   # Address(es) of the web page and the local API, separated by ";". Default: only reachable
   # from the device itself. Use http://0.0.0.0:5080 to open it to the network.
   # listen: http://localhost:5080
+
+player:
+  # Opens the player full screen with sound when the agent starts (Alt+F4 closes it).
+  open_browser: true
 
 log_level: info

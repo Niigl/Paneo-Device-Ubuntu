@@ -32,6 +32,41 @@ Das Paket installiert:
 Ohne ausgefüllte Konfiguration beendet sich der Dienst mit Exit-Code 78 und wird nicht
 neu gestartet, bis `systemctl restart paneo-device` nach dem Anpassen der Datei.
 
+## Zeitpläne anzeigen (Player)
+
+Der Agent holt die Zeitpläne, denen das Gerät im Management zugewiesen ist, samt Dateien über den
+Worker und speichert sie unter `<state_dir>/content`. Änderungen kommen mit dem nächsten
+Status-Intervall an. Ist der Worker nicht erreichbar oder startet das Gerät neu, läuft der zuletzt
+geladene Plan weiter (Wiederholungen sind 31 Tage im Voraus berechnet).
+
+Solange das Gerät auf die Freigabe wartet, zeigt die Seite den Fingerprint groß an. `/` leitet auf
+`/player` weiter.
+
+Angezeigt wird der Inhalt von der Webseite <http://localhost:5080/player> in einem Browser im
+Kiosk-Modus, der Ton ohne Klick abspielen darf.
+
+- **Windows:** mit `player.open_browser: true` (oder `--open-player`) öffnet der Agent selbst Edge
+  bzw. Chrome im Vollbild.
+- **Ubuntu (Paket):** der Systemdienst kann keine Fenster öffnen. Einmalig den Autostart für den
+  angemeldeten Benutzer einrichten:
+  `cp /usr/share/paneo-device/paneo-player.desktop ~/.config/autostart/`
+
+Von Hand:
+
+```bash
+chromium --kiosk --noerrdialogs --autoplay-policy=no-user-gesture-required http://localhost:5080/player
+```
+
+```powershell
+Start-Process msedge -ArgumentList '--kiosk http://localhost:5080/player --edge-kiosk-type=fullscreen --autoplay-policy=no-user-gesture-required'
+```
+
+Videos werden **mit Ton** abgespielt. Browser erlauben das ohne Benutzeraktion nur mit
+`--autoplay-policy=no-user-gesture-required` (wie oben); ohne diese Option läuft das Video stumm,
+bis einmal auf die Seite geklickt wird. Zeigen mehrere Bereiche gleichzeitig Videos, sind alle zu
+hören. Welche Videoformate abspielbar sind, hängt vom Browser ab: MP4 (H.264) und
+WebM sind sicher, MOV, MKV und AVI oft nicht – solche Dateien werden in einer Diashow übersprungen.
+
 ## Dienst
 
 ```bash

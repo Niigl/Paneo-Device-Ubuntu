@@ -32,6 +32,9 @@ builder.WebHost.UseUrls(cfg.HttpListen.Split(';', StringSplitOptions.RemoveEmpty
 ConfigureLogging(builder.Logging, level);
 
 builder.Services.AddSingleton(cfg);
+// Shared by the agent (downloads) and the player page.
+builder.Services.AddSingleton(new ContentStore(cfg.StateDir));
+builder.Services.AddSingleton<AgentStatus>();
 builder.Services.AddHostedService<AgentWorker>();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
@@ -43,6 +46,18 @@ if (app.Environment.IsDevelopment())
 
 app.MapControllers();
 app.MapPaneoWeb();
+
+if (cfg.OpenPlayer)
+{
+    // Once the web server listens. The window closes with the agent.
+    System.Diagnostics.Process? browser = null;
+    app.Lifetime.ApplicationStarted.Register(() => browser = PlayerBrowser.Open(cfg, app.Logger));
+    app.Lifetime.ApplicationStopping.Register(() =>
+    {
+        if (browser is { HasExited: false })
+            browser.Kill(entireProcessTree: true);
+    });
+}
 
 await app.RunAsync();
 // AgentWorker sets a non-zero exit code when the agent stops with an error.

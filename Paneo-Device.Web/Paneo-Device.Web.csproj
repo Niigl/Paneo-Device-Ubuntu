@@ -16,6 +16,8 @@
 
   <ItemGroup>
     <UiSource Include="$(UiDir)src\**;$(UiDir)public\**;$(UiDir)index.html;$(UiDir)package.json;$(UiDir)package-lock.json;$(UiDir)vite.config.js" />
+    <!-- Visual Studio skips the build (and with it npm) unless it knows these files are inputs. -->
+    <UpToDateCheckInput Include="@(UiSource)" />
   </ItemGroup>
 
   <!-- npm build of the frontend, only when its sources changed. Skip with -p:SkipUiBuild=true

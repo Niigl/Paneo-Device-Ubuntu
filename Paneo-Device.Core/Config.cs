@@ -44,6 +44,8 @@ public sealed record Config
     public ulong StatusIntervalSecs { get; init; } = 30;
     public string LogLevel { get; init; } = "info";
     public bool ForceRenew { get; init; }
+    /// <summary>Open the player page in a full screen browser (with sound) when the agent starts.</summary>
+    public bool OpenPlayer { get; init; }
 
     /// <summary>Default address of the local HTTP API (only reachable from the device itself).</summary>
     public const string DefaultHttpListen = "http://localhost:5080";
@@ -89,6 +91,7 @@ public sealed record Config
             StatusIntervalSecs = cli.StatusIntervalSecs ?? file.StatusSeconds ?? 30,
             LogLevel = NonEmpty(cli.LogLevel) ?? NonEmpty(file.LogLevel) ?? "info",
             ForceRenew = cli.ForceRenew,
+            OpenPlayer = cli.OpenPlayer ?? file.OpenPlayer ?? false,
             HttpListen = NonEmpty(cli.HttpListen) ?? NonEmpty(file.HttpListen) ?? DefaultHttpListen,
         };
 
@@ -239,6 +242,16 @@ public sealed record Config
                         }
                     }
                     break;
+                case "player":
+                    foreach (var (k, v) in Entries(AsMapping(value, "player")))
+                    {
+                        switch (k)
+                        {
+                            case "open_browser": file.OpenPlayer = Bool(v, "player.open_browser"); break;
+                            default: throw Unknown($"player.{k}");
+                        }
+                    }
+                    break;
                 case "log_level":
                     file.LogLevel = Scalar(value, "log_level");
                     break;
@@ -269,6 +282,14 @@ public sealed record Config
         _ => throw new ConfigException($"{name}: expected a value"),
     };
 
+    static bool? Bool(YamlNode node, string name)
+    {
+        var s = Scalar(node, name);
+        if (s is null)
+            return null;
+        return bool.TryParse(s, out var v) ? v : throw new ConfigException($"{name}: expected true or false (got '{s}')");
+    }
+
     static ulong? UInt(YamlNode node, string name)
     {
         var s = Scalar(node, name);
@@ -292,6 +313,7 @@ internal sealed class FileConfig
     public ulong? StatusSeconds { get; set; }
     public string? LogLevel { get; set; }
     public string? HttpListen { get; set; }
+    public bool? OpenPlayer { get; set; }
 }
 
 /// <summary>Command line parameters, each with an environment variable fallback.</summary>
@@ -310,6 +332,7 @@ internal sealed class Cli
     public string? LogLevel { get; private set; }
     public bool ForceRenew { get; private set; }
     public string? HttpListen { get; private set; }
+    public bool? OpenPlayer { get; private set; }
 
     sealed record Option(string Name, string Env, string Help, Action<Cli, string> Set, bool Flag = false, bool Hidden = false);
 
@@ -351,6 +374,9 @@ internal sealed class Cli
         new("--http-listen", "PANEO_HTTP_LISTEN",
             $"Address(es) of the local HTTP API, separated by ';' (default {Paneo.Device.Core.Config.DefaultHttpListen}).",
             (c, v) => c.HttpListen = v),
+        new("--open-player", "PANEO_OPEN_PLAYER",
+            "Open the player in a full screen browser with sound when the agent starts.",
+            (c, v) => c.OpenPlayer = ParseBool("--open-player", v), Flag: true),
         new("--force-renew", "PANEO_FORCE_RENEW",
             "Testing only: renew the certificate once right after connecting, even if not due yet.",
             (c, v) => c.ForceRenew = ParseBool("--force-renew", v), Flag: true, Hidden: true),

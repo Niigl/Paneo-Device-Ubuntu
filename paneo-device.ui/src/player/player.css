@@ -1,0 +1,59 @@
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+.player {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+  cursor: none;
+}
+
+.player.waiting-content {
+  background: #000 url("/background/waiting_new_content_background.jpg") center / cover no-repeat;
+}
+
+.player.waiting-registration {
+  background: #000 url("/background/waiting_new_registration_background.jpg") center / cover no-repeat;
+}
+
+.zone {
+  position: absolute;
+  overflow: hidden;
+}
+
+.zone > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.notice {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font: 3vmin system-ui, sans-serif;
+  text-align: center;
+}
+
+.notice .card {
+  padding: 3vmin 6vmin;
+  border-radius: 2vmin;
+  background: rgb(0 0 0 / 65%);
+}
+
+.notice p {
+  margin: 1.5vmin;
+}
+
+.notice .fingerprint {
+  font: bold 10vmin ui-monospace, Consolas, monospace;
+  letter-spacing: 0.15em;
+}

@@ -25,6 +25,7 @@ public sealed class DeviceConnection
 
     readonly Config _cfg;
     readonly Store _store;
+    readonly ContentStore _content;
     readonly string _keyPem;
     readonly string _csrPem;
     readonly ILogger _log;
@@ -32,10 +33,11 @@ public sealed class DeviceConnection
     DateTime? _lastRenewAttempt;
     TimeSpan _backoff = InitialBackoff;
 
-    public DeviceConnection(Config cfg, Store store, string keyPem, string csrPem, Credentials creds, ILogger log)
+    public DeviceConnection(Config cfg, Store store, ContentStore content, string keyPem, string csrPem, Credentials creds, ILogger log)
     {
         _cfg = cfg;
         _store = store;
+        _content = content;
         _keyPem = keyPem;
         _csrPem = csrPem;
         _creds = creds;
@@ -130,6 +132,8 @@ public sealed class DeviceConnection
         }
         catch (RpcException e)
         {
+            if (ContentSync.IsDeviceRefused(e))
+                _content.Clear();
             throw new IOException($"hello failed: {Errors.Describe(e)}", e);
         }
 
@@ -144,6 +148,25 @@ public sealed class DeviceConnection
             _creds.DeviceId, (int)interval.TotalSeconds, Validity.Format(validity.NotAfter), Validity.Format(validity.RenewalDueAt));
         _backoff = InitialBackoff;
 
+        // Schedules and files are synced next to the status reports, so a long download
+        // does not delay them. Stops before the channel is closed.
+        using var stopSync = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var sync = new ContentSync(client, _creds.DeviceId, _content, _log).RunAsync(interval, stopSync.Token);
+        try
+        {
+            return await ReportAsync(client, collector, validity, interval, lastDisplays, ct);
+        }
+        finally
+        {
+            await stopSync.CancelAsync();
+            await sync;
+        }
+    }
+
+    /// <summary>Status reports until the connection fails or the certificate was renewed.</summary>
+    async Task<Credentials> ReportAsync(DeviceService.DeviceServiceClient client, StatusCollector collector,
+        Validity validity, TimeSpan interval, List<ConnectedDisplay>? lastDisplays, CancellationToken ct)
+    {
         while (true)
         {
             // First iteration runs immediately: check the certificate right after connecting.
@@ -164,7 +187,7 @@ public sealed class DeviceConnection
                 }
             }
 
-            status = collector.Collect();
+            var status = collector.Collect();
             LogDisplayChanges(ref lastDisplays, status.Displays);
             StatusAck ack;
             try

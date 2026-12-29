@@ -21,7 +21,7 @@ public static class DeviceAgent
         ?? "0.0.0";
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled or an unrecoverable error occurs.</summary>
-    public static async Task RunAsync(Config cfg, ILogger log, CancellationToken ct)
+    public static async Task RunAsync(Config cfg, ContentStore content, AgentStatus status, ILogger log, CancellationToken ct)
     {
         if (cfg.ConfigFile is { } path)
             log.LogInformation("paneo device agent {Version} starting (config {Config})", Version, path);
@@ -56,11 +56,14 @@ public static class DeviceAgent
                     store.ClearCredentials();
                 }
                 using var registrar = new Registrar(cfg, store, identity, log);
+                // The player page shows the fingerprint to compare it in the management.
+                status.Pending = new PendingApproval(identity.Fingerprint, deviceName);
                 creds = await registrar.RunAsync(ct);
+                status.Pending = null;
             }
 
             // 3. mTLS gRPC connection + status + automatic certificate renewal
-            var conn = new DeviceConnection(cfg, store, identity.KeyPem, identity.CsrPem, creds, log);
+            var conn = new DeviceConnection(cfg, store, content, identity.KeyPem, identity.CsrPem, creds, log);
             switch (await conn.RunAsync(ct))
             {
                 case ConnectionEnd.CertificateExpired:

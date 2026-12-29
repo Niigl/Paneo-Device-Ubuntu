@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Paneo Player
+Comment=Shows the scheduled content full screen, with sound
+Exec=chromium --kiosk --noerrdialogs --no-first-run --autoplay-policy=no-user-gesture-required http://localhost:5080/player

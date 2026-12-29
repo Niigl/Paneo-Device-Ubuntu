@@ -3,7 +3,7 @@ using Paneo.Device.Core;
 namespace Paneo.Device.Host;
 
 /// <summary>Runs the device agent (registration, mTLS connection, status) next to the web server.</summary>
-internal sealed class AgentWorker(Config cfg, ILoggerFactory loggerFactory, IHostApplicationLifetime lifetime) : BackgroundService
+internal sealed class AgentWorker(Config cfg, ContentStore content, AgentStatus status, ILoggerFactory loggerFactory, IHostApplicationLifetime lifetime) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -13,7 +13,7 @@ internal sealed class AgentWorker(Config cfg, ILoggerFactory loggerFactory, IHos
         var log = loggerFactory.CreateLogger("paneo_device");
         try
         {
-            await DeviceAgent.RunAsync(cfg, log, stoppingToken);
+            await DeviceAgent.RunAsync(cfg, content, status, log, stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {

@@ -11,17 +11,25 @@ public sealed record AgentInfo(string Version, string DeviceName, string WorkerU
 
 public static class WebEndpoints
 {
-    /// <summary>Serves the embedded frontend and the local API. Needs <see cref="Config"/> as a service.</summary>
+    /// <summary>Serves the embedded frontend and the local API. Needs <see cref="Config"/>, <see cref="ContentStore"/> and <see cref="AgentStatus"/> as services.</summary>
     public static WebApplication MapPaneoWeb(this WebApplication app)
     {
         var files = new ManifestEmbeddedFileProvider(typeof(WebEndpoints).Assembly, "wwwroot");
-        app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
+        // The device's page is the player.
+        app.Use((context, next) =>
+        {
+            if (context.Request.Path != "/")
+                return next(context);
+            context.Response.Redirect("/player");
+            return Task.CompletedTask;
+        });
         app.UseStaticFiles(new StaticFileOptions { FileProvider = files });
 
         app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
             .WithName("Health");
 
         var api = app.MapGroup("/api");
+        MapPlayer(api);
         api.MapGet("/info", (Config c) => new AgentInfo(DeviceAgent.Version, c.DeviceName, c.WorkerUrl, c.GrpcEndpoint, c.ConfigFile))
             .WithName("GetAgentInfo");
         // Unknown API paths are a 404, not the web page.
@@ -30,5 +38,32 @@ public static class WebEndpoints
         // Client side routes of the frontend.
         app.MapFallbackToFile("index.html", new StaticFileOptions { FileProvider = files });
         return app;
+    }
+
+    /// <summary>What the player page (/player) shows, and the downloaded files.</summary>
+    static void MapPlayer(RouteGroupBuilder api)
+    {
+        api.MapGet("/player", (ContentStore content, AgentStatus status, HttpResponse response) =>
+        {
+            response.Headers.CacheControl = "no-store";
+            var state = Playback.At(content.Plan, DateTimeOffset.UtcNow);
+            // A device that still has to be approved shows its fingerprint instead of content.
+            return status.Pending is { } pending ? state with { Zones = [], Registration = pending } : state;
+        }).WithName("GetPlayerState");
+
+        api.MapGet("/files/{name}", (string name, ContentStore content, HttpResponse response) =>
+        {
+            // Only files of the active plan, so the name can never leave the content folder.
+            var file = content.Plan.Files.FirstOrDefault(f => ContentStore.FileName(f) == name);
+            if (file is null || !content.Has(file)
+                || !Playback.ContentTypes.TryGetValue(Path.GetExtension(name), out var type))
+                return Results.NotFound();
+
+            // Uploaded content: never interpreted as anything else than the media it claims to be.
+            response.Headers.XContentTypeOptions = "nosniff";
+            response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+            var stream = new FileStream(content.PathOf(file), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            return Results.File(stream, type, enableRangeProcessing: true);
+        }).WithName("GetContentFile");
     }
 }

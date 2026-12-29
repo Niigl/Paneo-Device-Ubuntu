@@ -28,6 +28,7 @@ dotnet publish Paneo-Device.Host/Paneo-Device.Host.csproj -c Release -r "$RID" -
 install -Dm755 "$OUT/paneo-device"                  "$ROOT/usr/bin/paneo-device"
 install -Dm644 packaging/config.yml                 "$ROOT/etc/paneo/config.yml"
 install -Dm644 packaging/debian/paneo-device.service "$ROOT/usr/lib/systemd/system/paneo-device.service"
+install -Dm644 packaging/paneo-player.desktop        "$ROOT/usr/share/paneo-device/paneo-player.desktop"
 install -Dm644 README.md                            "$ROOT/usr/share/doc/paneo-device/README.md"
 
 mkdir -p "$ROOT/DEBIAN"
