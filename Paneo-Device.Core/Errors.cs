@@ -2,7 +2,7 @@ using Grpc.Core;
 
 namespace Paneo.Device.Core;
 
-internal static class Errors
+public static class Errors
 {
     /// <summary>Message of the exception and all inner exceptions, "outer: inner: ...".</summary>
     public static string Describe(Exception e)

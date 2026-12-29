@@ -86,19 +86,27 @@ selbst und registriert sich dann automatisch neu.
 
 ## Entwicklung
 
-Voraussetzung: .NET 10 SDK.
+Voraussetzung: .NET 10 SDK und Node.js (npm) für das Frontend.
+
+Die Webseite läuft auf <http://localhost:5080>, änderbar über `http.listen`, `--http-listen` oder
+`PANEO_HTTP_LISTEN`. Zum Entwickeln am Frontend den Host starten und in `paneo-device.ui` `npm run dev`
+ausführen (Vite leitet `/api` an den Host weiter).
 
 ```bash
 dotnet build paneo-device.slnx
 dotnet test --solution paneo-device.slnx
-dotnet run --project Paneo-Device.Core -- --help
+dotnet run --project Paneo-Device.Host -- --help
 ```
 
 | Pfad | Inhalt |
 |---|---|
-| `Paneo-Device.Core/` | der Agent (Konsolenanwendung, Assembly `paneo-device`) |
+| `Paneo-Device.Host/` | das Programm `paneo-device`: Konfiguration, Logging, startet Agent und Kestrel |
+| `Paneo-Device.Web/` | liefert Webseite und lokale API (`/api/info`, `/health`) aus |
+| `paneo-device.ui/` | React-Frontend (Vite), wird beim Build in `Paneo-Device.Web` eingebettet |
+| `Paneo-Device.Core/` | Klassenbibliothek mit der eigentlichen Logik (Registrierung, mTLS, Status, Displays), nutzbar für weitere Tools |
 | `Paneo-Device.Core/Protos/device.proto` | gRPC-Vertrag mit dem Worker (Client wird von `Grpc.Tools` generiert) |
 | `Paneo-Device.Tests/` | xUnit-Tests (Konfiguration, EDID, Zertifikate, …) |
+| `Directory.Build.props` | gemeinsame Einstellungen und Versionsnummer aller Projekte |
 | `packaging/` | Beispielkonfiguration, systemd-Unit, Debian-Maintainer-Skripte, `build-deb.sh` |
 
 Gegen einen Worker unter Windows aus WSL heraus: [scripts/run-wsl-dev.sh](scripts/run-wsl-dev.sh).
@@ -114,7 +122,7 @@ Der Agent läuft unter Windows genauso (Registrierung, mTLS, Status, Zertifikats
 | Displays | `/sys/class/drm` + EDID | DisplayConfig-API + EDID aus der Registry |
 | CPU / RAM | `/proc` | Windows-API |
 
-Die Vorlage [Paneo-Device.Core/config.yml](Paneo-Device.Core/config.yml) wird beim Build bzw. Publish neben
+Die Vorlage [Paneo-Device.Host/config.yml](Paneo-Device.Host/config.yml) wird beim Build bzw. Publish neben
 die exe kopiert. Der Zustand liegt bewusst nicht im `bin`-Ordner, damit ein Rebuild das Gerät nicht
 neu registriert. Läuft der Agent unter einem anderen Benutzer (z. B. als Dienst), am besten
 `device.state_dir` fest setzen.
@@ -123,9 +131,9 @@ neu registriert. Läuft der Agent unter einem anderen Benutzer (z. B. als Dienst
 
 | Ziel | Befehl | Ergebnis |
 |---|---|---|
-| Windows, .NET-Runtime installiert | `dotnet publish Paneo-Device.Core -p:PublishProfile=win-x64` | `bin/publish/win-x64/` (exe ~2 MB + `config.yml`) |
-| Windows, ohne installierte Runtime | `dotnet publish Paneo-Device.Core -p:PublishProfile=win-x64-selfcontained` | `bin/publish/win-x64-selfcontained/` |
-| Linux, self-contained (wie im .deb) | `dotnet publish Paneo-Device.Core -p:PublishProfile=linux-x64` | `bin/publish/linux-x64/paneo-device` |
+| Windows, .NET-Runtime installiert | `dotnet publish Paneo-Device.Host -p:PublishProfile=win-x64` | `bin/publish/win-x64/` (exe ~2 MB + `config.yml`) |
+| Windows, ohne installierte Runtime | `dotnet publish Paneo-Device.Host -p:PublishProfile=win-x64-selfcontained` | `bin/publish/win-x64-selfcontained/` |
+| Linux, self-contained (wie im .deb) | `dotnet publish Paneo-Device.Host -p:PublishProfile=linux-x64` | `bin/publish/linux-x64/paneo-device` |
 
 Alle Builds sind normale .NET-Anwendungen (JIT, kein Native AOT). Die self-contained Varianten
 bringen die Runtime mit, auf dem Gerät muss also kein .NET installiert sein. Die systemd-Unit

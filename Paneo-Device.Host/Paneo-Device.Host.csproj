@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>Paneo.Device.Host</RootNamespace>
+    <!-- Binary name used by the systemd unit and the .deb package. -->
+    <AssemblyName>paneo-device</AssemblyName>
+    <Description>Paneo device: agent (worker connection), local web page and API</Description>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Not hosted in IIS: no web.config in the publish output. -->
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+    <!-- The frontend is embedded in Paneo-Device.Web, no static web assets. -->
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Paneo-Device.Core\Paneo-Device.Core.csproj" />
+    <ProjectReference Include="..\Paneo-Device.Web\Paneo-Device.Web.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Configuration next to the exe on Windows (read from there). Linux uses /etc/paneo/config.yml,
+         so Linux publishes leave it out. -->
+    <None Update="config.yml" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="config.yml" CopyToPublishDirectory="Never" Condition="$(RuntimeIdentifier.StartsWith('linux'))" />
+  </ItemGroup>
+
+</Project>

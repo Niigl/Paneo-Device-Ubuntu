@@ -1,16 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Paneo.Device.Core</RootNamespace>
-    <AssemblyName>paneo-device</AssemblyName>
-    <Version>0.1.0</Version>
-    <Description>Paneo device agent: registers the device at a Paneo worker and reports its status</Description>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-    <InvariantGlobalization>true</InvariantGlobalization>
-    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Description>Paneo device library: registration at a Paneo worker, mTLS connection, status and display detection</Description>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,19 +12,12 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <ItemGroup>
     <Protobuf Include="Protos\device.proto" GrpcServices="Client" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- Configuration next to the exe on Windows (read from there). Linux uses /etc/paneo/config.yml,
-         so Linux publishes leave it out. -->
-    <None Update="config.yml" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Update="config.yml" CopyToPublishDirectory="Never" Condition="$(RuntimeIdentifier.StartsWith('linux'))" />
   </ItemGroup>
 
   <ItemGroup>

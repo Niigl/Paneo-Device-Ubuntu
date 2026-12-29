@@ -3,7 +3,7 @@
 #
 # Runs on Linux (e.g. WSL, needs dpkg-deb). Self-contained single file, no .NET runtime needed
 # on the device (glibc dependency: build on an Ubuntu version not newer than the devices).
-# Prerequisites: .NET 10 SDK, dpkg-deb
+# Prerequisites: .NET 10 SDK, Node.js + npm (frontend), dpkg-deb
 #   sudo apt install dotnet-sdk-10.0
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,7 +14,7 @@ case "$(dpkg --print-architecture)" in
     *) echo "unsupported architecture $(dpkg --print-architecture)" >&2; exit 1 ;;
 esac
 ARCH=$(dpkg --print-architecture)
-VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Paneo-Device.Core/Paneo-Device.Core.csproj)
+VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
 PKG_VERSION="${VERSION}-1"
 
 OUT=build/publish
@@ -22,7 +22,7 @@ ROOT=build/deb
 rm -rf "$OUT" "$ROOT"
 
 echo ">> dotnet publish ($RID, self-contained single file)"
-dotnet publish Paneo-Device.Core/Paneo-Device.Core.csproj -c Release -r "$RID" --self-contained \
+dotnet publish Paneo-Device.Host/Paneo-Device.Host.csproj -c Release -r "$RID" --self-contained \
     -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o "$OUT"
 
 install -Dm755 "$OUT/paneo-device"                  "$ROOT/usr/bin/paneo-device"

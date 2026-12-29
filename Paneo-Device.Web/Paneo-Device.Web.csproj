@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Paneo.Device.Web</RootNamespace>
+    <Description>Paneo device web page (React) and local API, served by Kestrel</Description>
+    <!-- The built frontend is embedded into the DLL, so the publish output stays a single file. -->
+    <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
+    <UiDir>$(MSBuildThisFileDirectory)..\paneo-device.ui\</UiDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" Version="10.0.16" />
+    <ProjectReference Include="..\Paneo-Device.Core\Paneo-Device.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <UiSource Include="$(UiDir)src\**;$(UiDir)public\**;$(UiDir)index.html;$(UiDir)package.json;$(UiDir)package-lock.json;$(UiDir)vite.config.js" />
+  </ItemGroup>
+
+  <!-- npm build of the frontend, only when its sources changed. Skip with -p:SkipUiBuild=true
+       (then an existing paneo-device.ui/dist is embedded). -->
+  <Target Name="BuildUi" BeforeTargets="BeforeBuild" Condition="'$(SkipUiBuild)' != 'true'"
+          Inputs="@(UiSource)" Outputs="$(UiDir)dist\index.html">
+    <Exec Command="npm ci" WorkingDirectory="$(UiDir)" Condition="!Exists('$(UiDir)node_modules')" />
+    <Exec Command="npm run build" WorkingDirectory="$(UiDir)" />
+  </Target>
+
+  <Target Name="EmbedUi" BeforeTargets="BeforeBuild" DependsOnTargets="BuildUi">
+    <ItemGroup>
+      <UiFile Include="$(UiDir)dist\**\*" />
+      <EmbeddedResource Include="@(UiFile)" Link="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(UiDir)dist\index.html')" Text="Frontend not built: run 'npm ci' and 'npm run build' in paneo-device.ui" />
+  </Target>
+
+</Project>

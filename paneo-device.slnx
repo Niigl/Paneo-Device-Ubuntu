@@ -1,4 +1,10 @@
 <Solution>
   <Project Path="Paneo-Device.Core/Paneo-Device.Core.csproj" />
+  <Project Path="Paneo-Device.Host/Paneo-Device.Host.csproj" Id="24aa4f9e-03d1-46b0-928a-6d2f6251096f" />
   <Project Path="Paneo-Device.Tests/Paneo-Device.Tests.csproj" />
+  <Project Path="paneo-device.ui/paneo-device.ui.esproj">
+    <Build />
+    <Deploy />
+  </Project>
+  <Project Path="Paneo-Device.Web/Paneo-Device.Web.csproj" Id="50da9cb9-d65c-4b28-96f3-4b1c211e48e5" />
 </Solution>

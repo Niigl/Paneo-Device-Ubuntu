@@ -41,5 +41,10 @@ intervals:
   # The worker can override this (Device:StatusIntervalSeconds).
   status_seconds: 30
 
+http:
+  # Address(es) of the local HTTP API, separated by ";". Default: only reachable
+  # from the device itself. Use http://0.0.0.0:5080 to open it to the network.
+  # listen: http://localhost:5080
+
 # Log level: error, warn, info, debug, trace.
 log_level: info

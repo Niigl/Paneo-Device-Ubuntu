@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Paneo-Device.Core\Paneo-Device.Core.csproj" />
+    <ProjectReference Include="..\Paneo-Device.Web\Paneo-Device.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>

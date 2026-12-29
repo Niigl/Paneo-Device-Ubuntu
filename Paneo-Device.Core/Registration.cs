@@ -114,7 +114,7 @@ public sealed class Registrar : IDisposable
         handler.SslOptions.RemoteCertificateValidationCallback = Tls.SystemTrustPlus(extraCa);
 
         _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(15) };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd($"paneo-device/{Program.Version}");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd($"paneo-device/{DeviceAgent.Version}");
     }
 
     public void Dispose() => _http.Dispose();
@@ -188,7 +188,7 @@ public sealed class Registrar : IDisposable
             SystemInfo.OsName(),
             SystemInfo.OsVersion(),
             SystemInfo.KernelVersion(),
-            Program.Version,
+            DeviceAgent.Version,
             _identity.Fingerprint,
             _identity.CsrPem);
 

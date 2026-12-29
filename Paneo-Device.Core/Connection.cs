@@ -124,7 +124,7 @@ public sealed class DeviceConnection
             {
                 DeviceId = _creds.DeviceId,
                 DeviceName = _cfg.DeviceName,
-                AgentVersion = Program.Version,
+                AgentVersion = DeviceAgent.Version,
                 Status = status,
             }, deadline: Deadline(), cancellationToken: ct);
         }

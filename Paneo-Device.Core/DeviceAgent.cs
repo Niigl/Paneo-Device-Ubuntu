@@ -1,11 +1,13 @@
 using System.Reflection;
-using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Console;
 
 namespace Paneo.Device.Core;
 
-internal static class Program
+/// <summary>
+/// The device agent: registers the device at the worker, waits for approval and then keeps the
+/// mTLS gRPC connection (status reports, certificate renewal) until cancelled.
+/// </summary>
+public static class DeviceAgent
 {
     /// <summary>
     /// Exit code for an incomplete/invalid configuration (EX_CONFIG). The systemd unit does
@@ -14,87 +16,12 @@ internal static class Program
     public const int ExitConfig = 78;
 
     public static string Version { get; } =
-        typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-        ?? typeof(Program).Assembly.GetName().Version?.ToString(3)
+        typeof(DeviceAgent).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+        ?? typeof(DeviceAgent).Assembly.GetName().Version?.ToString(3)
         ?? "0.0.0";
 
-    static async Task<int> Main(string[] args)
-    {
-        Config cfg;
-        LogLevel level;
-        try
-        {
-            cfg = Config.Load(args);
-            level = Config.ParseLogLevel(cfg.LogLevel);
-        }
-        catch (CliExitException e)
-        {
-            Console.Out.Write(e.Output.EndsWith('\n') ? e.Output : e.Output + "\n");
-            return 0;
-        }
-        catch (ConfigException e)
-        {
-            Console.Error.WriteLine($"paneo-device: configuration error: {e.Message}");
-            return ExitConfig;
-        }
-
-        using var loggerFactory = CreateLoggerFactory(level);
-        var log = loggerFactory.CreateLogger("paneo_device");
-
-        using var shutdown = new CancellationTokenSource();
-        using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, ctx => { ctx.Cancel = true; shutdown.Cancel(); });
-        using var sigint = PosixSignalRegistration.Create(PosixSignal.SIGINT, ctx => { ctx.Cancel = true; shutdown.Cancel(); });
-
-        try
-        {
-            await RunAsync(cfg, log, shutdown.Token);
-            return 0;
-        }
-        catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
-        {
-            log.LogInformation("shutting down");
-            return 0;
-        }
-        catch (Exception e)
-        {
-            log.LogError("{Error}", Errors.Describe(e));
-            return 1;
-        }
-    }
-
-    static ILoggerFactory CreateLoggerFactory(LogLevel level) => LoggerFactory.Create(builder =>
-    {
-        builder.SetMinimumLevel(level);
-        // Keep the noisy framework categories quiet unless explicitly debugging.
-        var frameworkLevel = level <= LogLevel.Debug ? level : LogLevel.Warning;
-        builder.AddFilter("System", frameworkLevel);
-        builder.AddFilter("Microsoft", frameworkLevel);
-        builder.AddFilter("Grpc", frameworkLevel);
-
-        // Under systemd the journal adds timestamps itself and understands <N> priority prefixes.
-        var underSystemd = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("JOURNAL_STREAM"));
-        if (underSystemd)
-        {
-            builder.AddSystemdConsole(o =>
-            {
-                o.IncludeScopes = false;
-                o.UseUtcTimestamp = true;
-            });
-        }
-        else
-        {
-            builder.AddSimpleConsole(o =>
-            {
-                o.SingleLine = true;
-                o.IncludeScopes = false;
-                o.TimestampFormat = "yyyy-MM-dd'T'HH:mm:ss.fff'Z' ";
-                o.UseUtcTimestamp = true;
-                o.ColorBehavior = LoggerColorBehavior.Default;
-            });
-        }
-    });
-
-    static async Task RunAsync(Config cfg, ILogger log, CancellationToken ct)
+    /// <summary>Runs until <paramref name="ct"/> is cancelled or an unrecoverable error occurs.</summary>
+    public static async Task RunAsync(Config cfg, ILogger log, CancellationToken ct)
     {
         if (cfg.ConfigFile is { } path)
             log.LogInformation("paneo device agent {Version} starting (config {Config})", Version, path);

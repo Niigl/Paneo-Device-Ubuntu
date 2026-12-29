@@ -47,6 +47,18 @@ public class ConfigTests
     }
 
     [Fact]
+    public void HttpListenDefaultsToLocalhostAndCanBeSet()
+    {
+        const string worker = "worker:\n  url: https://w:1\n  grpc_endpoint: https://w:2\n";
+        Assert.Equal(Config.DefaultHttpListen, Config.Merge(Cli(), Config.ParseFile(worker), null).HttpListen);
+
+        var file = Config.ParseFile(worker + "http:\n  listen: http://0.0.0.0:6000\n");
+        Assert.Equal("http://0.0.0.0:6000", Config.Merge(Cli(), file, null).HttpListen);
+        Assert.Equal("http://127.0.0.1:7000", Config.Merge(Cli("--http-listen", "http://127.0.0.1:7000"), file, null).HttpListen);
+        Assert.Throws<ConfigException>(() => Config.Merge(Cli("--http-listen", "localhost:7000"), file, null));
+    }
+
+    [Fact]
     public void MissingWorkerUrlIsAnError()
     {
         var err = Assert.Throws<ConfigException>(() => Config.Merge(Cli(), new FileConfig(), null));

@@ -12,7 +12,7 @@ using YamlDotNet.RepresentationModel;
 
 namespace Paneo.Device.Core;
 
-/// <summary>Invalid or incomplete configuration (process exits with <see cref="Program.ExitConfig"/>).</summary>
+/// <summary>Invalid or incomplete configuration (process exits with <see cref="DeviceAgent.ExitConfig"/>).</summary>
 public sealed class ConfigException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>Thrown for <c>--help</c> / <c>--version</c>: print the text and exit with 0.</summary>
@@ -44,6 +44,12 @@ public sealed record Config
     public ulong StatusIntervalSecs { get; init; } = 30;
     public string LogLevel { get; init; } = "info";
     public bool ForceRenew { get; init; }
+
+    /// <summary>Default address of the local HTTP API (only reachable from the device itself).</summary>
+    public const string DefaultHttpListen = "http://localhost:5080";
+
+    /// <summary>Address(es) the local HTTP API listens on, separated by ";".</summary>
+    public string HttpListen { get; init; } = DefaultHttpListen;
 
     public string WorkerUrl => WorkerUrlRaw.TrimEnd('/');
     public string DeviceName => DeviceNameOverride ?? SystemInfo.Hostname();
@@ -83,12 +89,18 @@ public sealed record Config
             StatusIntervalSecs = cli.StatusIntervalSecs ?? file.StatusSeconds ?? 30,
             LogLevel = NonEmpty(cli.LogLevel) ?? NonEmpty(file.LogLevel) ?? "info",
             ForceRenew = cli.ForceRenew,
+            HttpListen = NonEmpty(cli.HttpListen) ?? NonEmpty(file.HttpListen) ?? DefaultHttpListen,
         };
 
         foreach (var (name, url) in new[] { ("worker.url", cfg.WorkerUrlRaw), ("worker.grpc_endpoint", cfg.GrpcEndpoint) })
         {
             if (!(url.StartsWith("https://", StringComparison.Ordinal) || url.StartsWith("http://", StringComparison.Ordinal)))
                 throw new ConfigException($"{name} must start with https:// (got '{url}')");
+        }
+        foreach (var url in cfg.HttpListen.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!(url.StartsWith("https://", StringComparison.Ordinal) || url.StartsWith("http://", StringComparison.Ordinal)))
+                throw new ConfigException($"http.listen must start with http:// or https:// (got '{url}')");
         }
         _ = ParseLogLevel(cfg.LogLevel);
         return cfg;
@@ -217,6 +229,16 @@ public sealed record Config
                         }
                     }
                     break;
+                case "http":
+                    foreach (var (k, v) in Entries(AsMapping(value, "http")))
+                    {
+                        switch (k)
+                        {
+                            case "listen": file.HttpListen = Scalar(v, "http.listen"); break;
+                            default: throw Unknown($"http.{k}");
+                        }
+                    }
+                    break;
                 case "log_level":
                     file.LogLevel = Scalar(value, "log_level");
                     break;
@@ -269,6 +291,7 @@ internal sealed class FileConfig
     public ulong? PollSeconds { get; set; }
     public ulong? StatusSeconds { get; set; }
     public string? LogLevel { get; set; }
+    public string? HttpListen { get; set; }
 }
 
 /// <summary>Command line parameters, each with an environment variable fallback.</summary>
@@ -286,6 +309,7 @@ internal sealed class Cli
     public ulong? StatusIntervalSecs { get; private set; }
     public string? LogLevel { get; private set; }
     public bool ForceRenew { get; private set; }
+    public string? HttpListen { get; private set; }
 
     sealed record Option(string Name, string Env, string Help, Action<Cli, string> Set, bool Flag = false, bool Hidden = false);
 
@@ -324,6 +348,9 @@ internal sealed class Cli
         new("--log-level", "PANEO_LOG_LEVEL",
             "Log level: error, warn, info, debug or trace.",
             (c, v) => c.LogLevel = v),
+        new("--http-listen", "PANEO_HTTP_LISTEN",
+            $"Address(es) of the local HTTP API, separated by ';' (default {Paneo.Device.Core.Config.DefaultHttpListen}).",
+            (c, v) => c.HttpListen = v),
         new("--force-renew", "PANEO_FORCE_RENEW",
             "Testing only: renew the certificate once right after connecting, even if not due yet.",
             (c, v) => c.ForceRenew = ParseBool("--force-renew", v), Flag: true, Hidden: true),
@@ -347,7 +374,7 @@ internal sealed class Cli
             if (arg is "-h" or "--help")
                 throw new CliExitException(HelpText());
             if (arg is "-V" or "--version")
-                throw new CliExitException($"paneo-device {Program.Version}");
+                throw new CliExitException($"paneo-device {DeviceAgent.Version}");
 
             var name = arg;
             string? inline = null;
@@ -393,7 +420,7 @@ internal sealed class Cli
     {
         var sb = new System.Text.StringBuilder();
         sb.AppendLine("Paneo device agent: registers the device at the worker, waits for approval");
-        sb.AppendLine("and then keeps an mTLS gRPC connection to the worker.");
+        sb.AppendLine("and then keeps an mTLS gRPC connection to the worker. Serves a local HTTP API.");
         sb.AppendLine();
         sb.AppendLine("Usage: paneo-device [OPTIONS]");
         sb.AppendLine();

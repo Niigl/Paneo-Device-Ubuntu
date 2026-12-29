@@ -31,4 +31,9 @@ intervals:
   poll_seconds: 5
   status_seconds: 15
 
+http:
+  # Address(es) of the web page and the local API, separated by ";". Default: only reachable
+  # from the device itself. Use http://0.0.0.0:5080 to open it to the network.
+  # listen: http://localhost:5080
+
 log_level: info

@@ -13,7 +13,7 @@
 set -e
 cd "$(dirname "$0")/.."
 OUT=${PANEO_BUILD_DIR:-$HOME/.cache/paneo-device-build}
-dotnet build Paneo-Device.Core/Paneo-Device.Core.csproj -nologo -v q -o "$OUT"
+dotnet build Paneo-Device.Host/Paneo-Device.Host.csproj -nologo -v q -o "$OUT"
 
 HOST=$(ip route show default | awk '{print $3}')
 echo ">> Windows host from WSL: $HOST"
